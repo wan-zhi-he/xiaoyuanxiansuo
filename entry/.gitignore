@@ -1,0 +1,25 @@
+# 依赖与构建产物
+/node_modules
+**/oh_modules
+**/build
+**/.preview
+**/.cxx
+/.hvigor
+/.test
+
+# 本机配置与 IDE 文件
+/local.properties
+/.idea
+*.iml
+.DS_Store
+
+# 签名与密钥（不要上传 GitHub）
+*.p12
+*.cer
+*.p7b
+*.jks
+*.keystore
+*.iml
+.DS_Store
+**/oh_modules
+**/.preview
