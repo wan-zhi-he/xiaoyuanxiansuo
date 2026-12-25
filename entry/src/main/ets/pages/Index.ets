@@ -139,6 +139,20 @@ struct Index {
     return 'none';
   }
 
+  autoEnding(): 'none' | 'secret' | 'report' {
+    const s = this.gameState;
+    const hasDiary = s.clues.includes('diary');
+    const hasSeal = s.clues.includes('seal');
+    const hasRecorder = s.clues.includes('recorder');
+    if (hasRecorder) {
+      return 'report';
+    }
+    if (hasDiary && hasSeal) {
+      return 'secret';
+    }
+    return 'none';
+  }
+
   chooseEnding(type: 'secret' | 'report'): void {
     const newState: GameState = {
       currentScene: 'ending',
@@ -348,10 +362,15 @@ struct Index {
         });
       Button('提交推理，做出判断')
         .onClick(() => {
-          if (this.gameState.progress < TOTAL_PROGRESS) {
-            this.showMessage('提示', '证据不足，还不能下定论，继续搜集线索。');
-          } else {
+          if (this.gameState.progress >= TOTAL_PROGRESS) {
             this.showEndingChoice = true;
+          } else {
+            const res = this.autoEnding();
+            if (res === 'none') {
+              this.showMessage('提示', '证据不足，还不能下定论，继续搜集线索。');
+            } else {
+              this.chooseEnding(res);
+            }
           }
         });
       Button('返回书库夹层')
