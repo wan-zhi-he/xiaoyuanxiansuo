@@ -42,6 +42,97 @@ export struct MessageDialog {
 }
 
 @Component
+export struct PasswordDialog {
+  onSubmit: (password: string) => boolean = () => false;
+  onCancel: () => void = () => {};
+  @State password: string = '';
+  @State errorMessage: string = '';
+
+  private submitPassword(): void {
+    if (this.onSubmit(this.password)) {
+      return;
+    }
+    this.errorMessage = '密码错误';
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.Center }) {
+      Column() {
+        Text('输入抽屉密码')
+          .fontSize(23)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#FFE0A6')
+          .letterSpacing(2);
+        Text('请输入便签上的四位密码')
+          .fontSize(15)
+          .fontColor('#E5D0BC')
+          .lineHeight(24)
+          .textAlign(TextAlign.Center)
+          .margin({ top: 10 });
+        TextInput({ placeholder: '请输入密码', text: this.password })
+          .type(InputType.Password)
+          .maxLength(4)
+          .width('100%')
+          .height(48)
+          .fontSize(20)
+          .fontColor('#FFF3E2')
+          .placeholderColor('#9F897B')
+          .backgroundColor('#33140C12')
+          .border({ width: 1, color: '#66D8A86B' })
+          .borderRadius(14)
+          .margin({ top: 18 })
+          .onChange((value: string) => {
+            this.password = value;
+            if (this.errorMessage.length > 0) {
+              this.errorMessage = '';
+            }
+          })
+          .onSubmit(() => {
+            this.submitPassword();
+          });
+        if (this.errorMessage.length > 0) {
+          Text(this.errorMessage)
+            .fontSize(15)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#FF9B8A')
+            .margin({ top: 10 });
+        }
+        Row({ space: 12 }) {
+          Button('取消')
+            .layoutWeight(1)
+            .height(42)
+            .fontSize(15)
+            .fontColor('#E4AE6D')
+            .backgroundColor('#33140C12')
+            .border({ width: 1, color: '#40D8A86B' })
+            .borderRadius(22)
+            .onClick(() => this.onCancel());
+          Button('确认')
+            .layoutWeight(1)
+            .height(42)
+            .fontSize(16)
+            .fontColor('#2A1620')
+            .backgroundColor('#E4B06B')
+            .borderRadius(22)
+            .onClick(() => this.submitPassword());
+        }
+        .width('100%')
+        .margin({ top: 20 });
+      }
+      .width('86%')
+      .padding({ left: 22, right: 22, top: 26, bottom: 22 })
+      .backgroundColor('#F51B0F17')
+      .border({ width: 1, color: '#66D8A86B' })
+      .borderRadius(24)
+      .shadow({ radius: 30, color: '#99000000', offsetX: 0, offsetY: 8 });
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#B30B060B');
+  }
+}
+
+@Component
 export struct EndingChoiceDialog {
   onChoose: (type: 'secret' | 'report') => void = () => {};
   onCancel: () => void = () => {};

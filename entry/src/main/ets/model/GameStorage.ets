@@ -32,7 +32,7 @@ export interface TalkAdminResult {
 
 export interface OpenDrawerResult {
   state: GameState;
-  result: 'already' | 'noNote' | 'opened';
+  result: 'already' | 'noNote' | 'wrongPassword' | 'opened';
 }
 
 export interface ObserveWindowResult {

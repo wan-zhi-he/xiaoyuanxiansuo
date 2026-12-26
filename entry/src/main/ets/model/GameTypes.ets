@@ -25,10 +25,11 @@ export interface GameState {
 }
 
 export const TOTAL_PROGRESS: number = 7;
+export const DRAWER_PASSWORD: string = '1234';
 
 export function createClueMap(): Map<string, ClueItem> {
   const m = new Map<string, ClueItem>();
-  m.set('note', { name: '褪色便签', desc: '写着：抽屉密码藏在熟悉的句子里' });
+  m.set('note', { name: '褪色便签', desc: `抽#的##${DRAWER_PASSWORD}` });
   m.set('bookmark', { name: '破损书签', desc: '老馆员自制书签，上面有窗口标记' });
   m.set('tea', { name: '半杯凉茶', desc: '茶水还微凉，离开时间不长' });
   m.set('diary', { name: '抽屉日记', desc: '记录他不想手稿被商业出版' });
@@ -58,7 +59,7 @@ export interface TalkAdminResult {
 
 export interface OpenDrawerResult {
   state: GameState;
-  result: 'already' | 'noNote' | 'opened';
+  result: 'already' | 'noNote' | 'wrongPassword' | 'opened';
 }
 
 export interface ObserveWindowResult {

@@ -9,7 +9,8 @@ import {
   TalkAdminResult,
   OpenDrawerResult,
   ObserveWindowResult,
-  SubmitReasoningResult
+  SubmitReasoningResult,
+  DRAWER_PASSWORD
 } from './GameTypes';
 
 export function cloneState(s: GameState): GameState {
@@ -47,12 +48,15 @@ export function talkAdminLogic(state: GameState): TalkAdminResult {
   return { state: next, firstTime: true };
 }
 
-export function openDrawerLogic(state: GameState): OpenDrawerResult {
+export function openDrawerLogic(state: GameState, password: string = ''): OpenDrawerResult {
   if (state.flags.drawerOpen) {
     return { state: cloneState(state), result: 'already' };
   }
   if (!state.clues.includes('note')) {
     return { state: cloneState(state), result: 'noNote' };
+  }
+  if (password !== DRAWER_PASSWORD) {
+    return { state: cloneState(state), result: 'wrongPassword' };
   }
   let next = cloneState(state);
   next.flags.drawerOpen = true;

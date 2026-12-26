@@ -10,7 +10,7 @@ import {
   submitReasoningLogic
 } from '../model/GameLogic';
 import { GameStorage } from '../model/GameStorage';
-import { MessageDialog, EndingChoiceDialog } from '../commponent/Dialogs';
+import { MessageDialog, EndingChoiceDialog, PasswordDialog } from '../commponent/Dialogs';
 import { ClueBoard } from '../commponent/ClueBoard';
 import { ClueReveal } from '../commponent/ClueReveal';
 
@@ -23,6 +23,7 @@ struct Index {
   @State revealClueId: string = '';
   @State showMsgDialog: boolean = false;
   @State showEndingChoice: boolean = false;
+  @State showPasswordDialog: boolean = false;
   @State msgTitle: string = '';
   @State msgContent: string = '';
 
@@ -75,7 +76,36 @@ struct Index {
     this.showClueReveal = false;
     this.showClueBoard = false;
     this.showEndingChoice = false;
+    this.showPasswordDialog = false;
     this.showMessage('提示', '你重新开始调查。');
+  }
+
+  private onDrawerTap(): void {
+    const r = openDrawerLogic(this.gameState);
+    if (r.result === 'already') {
+      this.showMessage('提示', '抽屉已经空了。');
+    } else if (r.result === 'noNote') {
+      this.showMessage('提示', '上面有个密码锁，但我还不知道密码');
+    } else {
+      this.showPasswordDialog = true;
+    }
+  }
+
+  private submitDrawerPassword(password: string): boolean {
+    const r = openDrawerLogic(this.gameState, password);
+    if (r.result === 'wrongPassword') {
+      return false;
+    }
+    this.showPasswordDialog = false;
+    if (r.result === 'opened') {
+      this.applyState(r.state);
+      this.revealClue('diary');
+    } else if (r.result === 'already') {
+      this.showMessage('提示', '抽屉已经空了。');
+    } else {
+      this.showMessage('提示', '上面有个密码锁，但我还不知道密码');
+    }
+    return true;
   }
 
   private sceneTitle(): string {
@@ -162,6 +192,12 @@ struct Index {
             this.applyState(chooseEndingLogic(this.gameState, type));
           },
           onCancel: () => { this.showEndingChoice = false; }
+        })
+      }
+      if (this.showPasswordDialog) {
+        PasswordDialog({
+          onSubmit: (password: string): boolean => this.submitDrawerPassword(password),
+          onCancel: () => { this.showPasswordDialog = false; }
         })
       }
       if (this.showMsgDialog) {
@@ -344,15 +380,7 @@ struct Index {
     });
 
     this.Hotspot('尝试打开抽屉', '33%', '78.5%', '34%', () => {
-      const r = openDrawerLogic(this.gameState);
-      if (r.result === 'already') {
-        this.showMessage('提示', '抽屉已经空了。');
-      } else if (r.result === 'noNote') {
-        this.showMessage('提示', '抽屉上锁了，需要提示才能打开。');
-      } else {
-        this.applyState(r.state);
-        this.revealClue('diary');
-      }
+      this.onDrawerTap();
     });
   }
 
