@@ -1,5 +1,5 @@
 import common from '@ohos.app.ability.common';
-import { GameState, createInitState, TOTAL_PROGRESS } from '../model/GameTypes';
+import { GameState, createInitState, TOTAL_PROGRESS, EndingChoice } from '../model/GameTypes';
 import {
   collectClueLogic,
   talkAdminLogic,
@@ -8,7 +8,8 @@ import {
   goSceneLogic,
   chooseEndingLogic,
   submitReasoningLogic,
-  associateCluesLogic
+  associateCluesLogic,
+  getAvailableEndings
 } from '../model/GameLogic';
 import { GameStorage } from '../model/GameStorage';
 import { MessageDialog, EndingChoiceDialog, PasswordDialog } from '../commponent/Dialogs';
@@ -124,6 +125,41 @@ struct Index {
     }
   }
 
+  private onTalkAdmin(): void {
+    const r = talkAdminLogic(this.gameState);
+    if (r.event === 'first') {
+      this.applyState(r.state);
+      this.showMessage('提示', '管理员：老先生昨天来过，神色低落。地上好像落下一张纸。');
+      return;
+    }
+    if (r.event === 'again') {
+      this.showMessage('提示', '管理员：该说的我都说了。');
+      return;
+    }
+    if (r.event === 'confession') {
+      this.applyState(r.state);
+      this.revealClue('deduction_c');
+      this.showMessage('管理员',
+        '都到这一步了，我不能再瞒下去。是我指使临时工偷走手稿的……老馆长那么信任我，把图书馆交到我手里，我却辜负了他，实在愧对老馆长。我会去自首，把一切都说清楚。');
+      return;
+    }
+    this.showMessage('管理员', '我会去自首的。老馆长把图书馆交给我，我不能一错再错。');
+  }
+
+  private canChooseEnding(type: EndingChoice): boolean {
+    return getAvailableEndings(this.gameState).includes(type);
+  }
+
+  private chooseEnding(type: EndingChoice): void {
+    const r = chooseEndingLogic(this.gameState, type);
+    this.showEndingChoice = false;
+    if (r.result === 'chosen') {
+      this.applyState(r.state);
+    } else {
+      this.showMessage('提示', '现有线索还不足以支持这个判断。');
+    }
+  }
+
   private sceneTitle(): string {
     if (this.gameState.currentScene === 'hall') {
       return '借阅大厅';
@@ -204,10 +240,10 @@ struct Index {
       }
       if (this.showEndingChoice) {
         EndingChoiceDialog({
-          onChoose: (type: 'secret' | 'report') => {
-            this.showEndingChoice = false;
-            this.applyState(chooseEndingLogic(this.gameState, type));
-          },
+          canReport: this.canChooseEnding('report'),
+          canSecret: this.canChooseEnding('secret'),
+          canSurrender: this.canChooseEnding('surrender'),
+          onChoose: (type: EndingChoice) => { this.chooseEnding(type); },
           onCancel: () => { this.showEndingChoice = false; }
         })
       }
@@ -309,13 +345,7 @@ struct Index {
   @Builder HallView() {
     // 管理员：落在左侧管理员黑影的胸口位置。
     this.Hotspot('管理员', '8%', '66.5%', '24%', () => {
-      const r = talkAdminLogic(this.gameState);
-      if (!r.firstTime) {
-        this.showMessage('提示', '管理员：该说的我都说了。');
-        return;
-      }
-      this.applyState(r.state);
-      this.showMessage('提示', '管理员：老先生昨天来过，神色低落。地上好像落下一张纸。');
+      this.onTalkAdmin();
     });
 
     // 查看地面：屏幕下方、地毯的上方。
@@ -368,10 +398,8 @@ struct Index {
         const r = submitReasoningLogic(this.gameState);
         if (r.action === 'choice') {
           this.showEndingChoice = true;
-        } else if (r.action === 'insufficient') {
-          this.showMessage('提示', '证据不足，还不能下定论，继续搜集线索。');
         } else {
-          this.applyState(r.state);
+          this.showMessage('提示', '证据不足，还不能下定论，继续搜集线索。');
         }
       });
 
@@ -417,12 +445,22 @@ struct Index {
           .fontColor('#FFF3E2')
           .lineHeight(28)
           .textAlign(TextAlign.Center);
-      } else {
+      } else if (this.gameState.endingType === 'report') {
         Text('公开真相')
           .fontSize(30)
           .fontWeight(FontWeight.Bold)
           .fontColor('#FFE0A6');
         Text('录音证明临时工私自转移手稿。\n你上报馆方，找回了遗稿。')
+          .fontSize(16)
+          .fontColor('#FFF3E2')
+          .lineHeight(28)
+          .textAlign(TextAlign.Center);
+      } else {
+        Text('自首')
+          .fontSize(30)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#FFE0A6');
+        Text('管理员最终选择自首，\n承认自己指使临时工偷走了手稿。\n他和临时工一起进了监狱。')
           .fontSize(16)
           .fontColor('#FFF3E2')
           .lineHeight(28)

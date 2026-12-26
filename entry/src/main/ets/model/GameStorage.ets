@@ -1,5 +1,5 @@
 import common from '@ohos.app.ability.common';
-import { GameState, createInitState, EndingType } from './GameTypes';
+import { GameState, createInitState, EndingChoice } from './GameTypes';
 
 export class GameStorage {
   private context: common.UIAbilityContext;
@@ -27,7 +27,7 @@ export class GameStorage {
 // 新增：函数返回结果接口
 export interface TalkAdminResult {
   state: GameState;
-  firstTime: boolean;
+  event: 'first' | 'again' | 'confession' | 'afterConfession';
 }
 
 export interface OpenDrawerResult {
@@ -42,6 +42,6 @@ export interface ObserveWindowResult {
 
 export interface SubmitReasoningResult {
   state: GameState;
-  action: 'choice' | 'auto' | 'insufficient';
-  ending: EndingType;
+  action: 'choice' | 'insufficient';
+  availableEndings: EndingChoice[];
 }

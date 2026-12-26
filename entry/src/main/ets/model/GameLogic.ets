@@ -1,17 +1,17 @@
 import {
   GameState,
   GameFlags,
-  EndingType,
+  EndingChoice,
   SceneId,
   CLUE_MAP,
   createInitState,
-  TOTAL_PROGRESS,
   TalkAdminResult,
   OpenDrawerResult,
   ObserveWindowResult,
   SubmitReasoningResult,
   AssociateCluesResult,
   DeductionClueId,
+  ChooseEndingResult,
   DRAWER_PASSWORD
 } from './GameTypes';
 
@@ -41,13 +41,26 @@ export function collectClueLogic(state: GameState, clueId: string): GameState {
 }
 
 export function talkAdminLogic(state: GameState): TalkAdminResult {
+  if (state.clues.includes('deduction_a') && !state.clues.includes('deduction_c')) {
+    const next = cloneState(state);
+    if (!next.flags.talkedAdmin) {
+      next.flags.talkedAdmin = true;
+      next.progress = next.progress + 1;
+    }
+    // 线索C来自管理员的坦白，是额外发现，不占用原有 7 点调查进度。
+    next.clues.push('deduction_c');
+    return { state: next, event: 'confession' };
+  }
+  if (state.clues.includes('deduction_c')) {
+    return { state: cloneState(state), event: 'afterConfession' };
+  }
   if (state.flags.talkedAdmin) {
-    return { state: cloneState(state), firstTime: false };
+    return { state: cloneState(state), event: 'again' };
   }
   const next = cloneState(state);
   next.flags.talkedAdmin = true;
   next.progress = next.progress + 1;
-  return { state: next, firstTime: true };
+  return { state: next, event: 'first' };
 }
 
 export function openDrawerLogic(state: GameState, password: string = ''): OpenDrawerResult {
@@ -110,36 +123,37 @@ export function goSceneLogic(state: GameState, scene: SceneId): GameState {
   return next;
 }
 
-export function autoEndingLogic(state: GameState): EndingType {
-  const hasDiary = state.clues.includes('diary');
-  const hasSeal = state.clues.includes('seal');
-  const hasRecorder = state.clues.includes('recorder');
-  if (hasRecorder) {
-    return 'report';
+export function getAvailableEndings(state: GameState): EndingChoice[] {
+  const endings: EndingChoice[] = [];
+  if (state.clues.includes('deduction_a')) {
+    endings.push('report');
   }
-  if (hasDiary && hasSeal) {
-    return 'secret';
+  if (state.clues.includes('deduction_b')) {
+    endings.push('secret');
   }
-  return 'none';
+  if (state.clues.includes('deduction_c')) {
+    endings.push('surrender');
+  }
+  return endings;
 }
 
-export function chooseEndingLogic(state: GameState, type: 'secret' | 'report'): GameState {
+export function chooseEndingLogic(state: GameState, type: EndingChoice): ChooseEndingResult {
+  if (!getAvailableEndings(state).includes(type)) {
+    return { state: cloneState(state), result: 'locked' };
+  }
   const next = cloneState(state);
   next.currentScene = 'ending';
   next.finished = true;
   next.endingType = type;
-  return next;
+  return { state: next, result: 'chosen' };
 }
 
 export function submitReasoningLogic(state: GameState): SubmitReasoningResult {
-  if (state.progress >= TOTAL_PROGRESS) {
-    return { state: cloneState(state), action: 'choice', ending: 'none' };
+  const endings: EndingChoice[] = getAvailableEndings(state);
+  if (endings.length === 0) {
+    return { state: cloneState(state), action: 'insufficient', availableEndings: endings };
   }
-  const auto = autoEndingLogic(state);
-  if (auto === 'none') {
-    return { state: cloneState(state), action: 'insufficient', ending: 'none' };
-  }
-  return { state: chooseEndingLogic(state, auto), action: 'auto', ending: auto };
+  return { state: cloneState(state), action: 'choice', availableEndings: endings };
 }
 
 export function getClueText(clueId: string): string {

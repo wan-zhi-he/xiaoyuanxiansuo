@@ -13,8 +13,9 @@ export function createGameFlags(): GameFlags {
 }
 
 export type SceneId = 'hall' | 'stack' | 'restroom' | 'ending';
-export type EndingType = 'none' | 'secret' | 'report';
-export type DeductionClueId = 'deduction_a' | 'deduction_b';
+export type EndingChoice = 'secret' | 'report' | 'surrender';
+export type EndingType = 'none' | EndingChoice;
+export type DeductionClueId = 'deduction_a' | 'deduction_b' | 'deduction_c';
 
 export interface GameState {
   currentScene: SceneId;
@@ -38,6 +39,7 @@ export function createClueMap(): Map<string, ClueItem> {
   m.set('seal', { name: '藏书印章', desc: '只属于老馆员的私章' });
   m.set('deduction_a', { name: '线索A', desc: '种种迹象表明，是临时工偷走了手稿，但管理员在其中扮演了什么身份呢？' });
   m.set('deduction_b', { name: '线索B', desc: '看来是老馆员不愿作品被商业出版，昨天偷偷拿走了手稿。' });
+  m.set('deduction_c', { name: '线索C', desc: '管理员承认是他指使临时工偷走了手稿，说自己愧对老馆长的信任，并决定自首。' });
   return m;
 }
 
@@ -57,7 +59,7 @@ export function createInitState(): GameState {
 // 新增：函数返回结果接口
 export interface TalkAdminResult {
   state: GameState;
-  firstTime: boolean;
+  event: 'first' | 'again' | 'confession' | 'afterConfession';
 }
 
 export interface OpenDrawerResult {
@@ -72,12 +74,17 @@ export interface ObserveWindowResult {
 
 export interface SubmitReasoningResult {
   state: GameState;
-  action: 'choice' | 'auto' | 'insufficient';
-  ending: EndingType;
+  action: 'choice' | 'insufficient';
+  availableEndings: EndingChoice[];
 }
 
 export interface AssociateCluesResult {
   state: GameState;
   result: 'invalid' | 'failed' | 'success' | 'already';
   clueId: DeductionClueId | '';
+}
+
+export interface ChooseEndingResult {
+  state: GameState;
+  result: 'chosen' | 'locked';
 }

@@ -1,3 +1,5 @@
+import { EndingChoice } from '../model/GameTypes';
+
 @Component
 export struct MessageDialog {
   @Prop title: string;
@@ -134,7 +136,10 @@ export struct PasswordDialog {
 
 @Component
 export struct EndingChoiceDialog {
-  onChoose: (type: 'secret' | 'report') => void = () => {};
+  @Prop canReport: boolean;
+  @Prop canSecret: boolean;
+  @Prop canSurrender: boolean;
+  onChoose: (type: EndingChoice) => void = () => {};
   onCancel: () => void = () => {};
 
   build() {
@@ -145,30 +150,42 @@ export struct EndingChoiceDialog {
           .fontWeight(FontWeight.Bold)
           .fontColor('#FFE0A6')
           .letterSpacing(2);
-        Text('线索已集齐，你选择如何处置这份遗稿？')
+        Text('根据你已掌握的线索，选择最终的处置方式。')
           .fontSize(15)
           .fontColor('#E5D0BC')
           .lineHeight(24)
           .textAlign(TextAlign.Center);
 
-        Button('善意隐瞒：尊重老人意愿，保守秘密')
+        Button(this.canReport ? '公开真相：上报馆方，找回遗稿' : '公开真相（需要线索A）')
           .width('100%')
           .height(46)
           .fontSize(15)
-          .fontColor('#FFE7C2')
-          .backgroundColor('#4D2A1A22')
-          .border({ width: 1, color: '#66D8A86B' })
+          .fontColor(this.canReport ? '#FFE7C2' : '#8F7C78')
+          .backgroundColor(this.canReport ? '#4D2A1A22' : '#26140C12')
+          .border({ width: 1, color: this.canReport ? '#66D8A86B' : '#26D8A86B' })
           .borderRadius(16)
-          .onClick(() => this.onChoose('secret'));
-        Button('公开真相：上报馆方，找回遗稿')
+          .enabled(this.canReport)
+          .onClick(() => { this.onChoose('report'); });
+        Button(this.canSecret ? '善意隐瞒：尊重老人意愿，保守秘密' : '善意隐瞒（需要线索B）')
           .width('100%')
           .height(46)
           .fontSize(15)
-          .fontColor('#FFE7C2')
-          .backgroundColor('#4D2A1A22')
-          .border({ width: 1, color: '#66D8A86B' })
+          .fontColor(this.canSecret ? '#FFE7C2' : '#8F7C78')
+          .backgroundColor(this.canSecret ? '#4D2A1A22' : '#26140C12')
+          .border({ width: 1, color: this.canSecret ? '#66D8A86B' : '#26D8A86B' })
           .borderRadius(16)
-          .onClick(() => this.onChoose('report'));
+          .enabled(this.canSecret)
+          .onClick(() => { this.onChoose('secret'); });
+        Button(this.canSurrender ? '自首：让管理员面对自己的罪责' : '自首（需要线索C）')
+          .width('100%')
+          .height(46)
+          .fontSize(15)
+          .fontColor(this.canSurrender ? '#FFE7C2' : '#8F7C78')
+          .backgroundColor(this.canSurrender ? '#4D2A1A22' : '#26140C12')
+          .border({ width: 1, color: this.canSurrender ? '#66D8A86B' : '#26D8A86B' })
+          .borderRadius(16)
+          .enabled(this.canSurrender)
+          .onClick(() => { this.onChoose('surrender'); });
         Button('再想想')
           .width('58%')
           .height(42)

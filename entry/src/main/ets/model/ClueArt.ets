@@ -28,5 +28,8 @@ export function getClueArt(clueId: string): Resource {
   if (clueId === 'deduction_b') {
     return $rawfile('clue/diary.png');
   }
+  if (clueId === 'deduction_c') {
+    return $rawfile('clue/note.png');
+  }
   return $rawfile('clue/note.png');
 }
