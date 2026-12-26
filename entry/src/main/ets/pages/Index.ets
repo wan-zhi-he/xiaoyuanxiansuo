@@ -7,18 +7,20 @@ import {
   observeWindowLogic,
   goSceneLogic,
   chooseEndingLogic,
-  submitReasoningLogic,
-  getClueText
+  submitReasoningLogic
 } from '../model/GameLogic';
 import { GameStorage } from '../model/GameStorage';
 import { MessageDialog, EndingChoiceDialog } from '../commponent/Dialogs';
 import { ClueBoard } from '../commponent/ClueBoard';
+import { ClueReveal } from '../commponent/ClueReveal';
 
 @Entry
 @Component
 struct Index {
   @State gameState: GameState = createInitState();
   @State showClueBoard: boolean = false;
+  @State showClueReveal: boolean = false;
+  @State revealClueId: string = '';
   @State showMsgDialog: boolean = false;
   @State showEndingChoice: boolean = false;
   @State msgTitle: string = '';
@@ -51,13 +53,18 @@ struct Index {
     this.persist();
   }
 
+  private revealClue(clueId: string): void {
+    this.revealClueId = clueId;
+    this.showClueReveal = true;
+  }
+
   private onCollectClue(clueId: string): void {
     const next = collectClueLogic(this.gameState, clueId);
     if (next.clues.length === this.gameState.clues.length) {
       return;
     }
     this.applyState(next);
-    this.showMessage('获得线索', getClueText(clueId));
+    this.revealClue(clueId);
   }
 
   private onReset(): void {
@@ -65,299 +72,333 @@ struct Index {
       this.storage.reset();
     }
     this.gameState = createInitState();
+    this.showClueReveal = false;
+    this.showClueBoard = false;
+    this.showEndingChoice = false;
     this.showMessage('提示', '你重新开始调查。');
   }
 
+  private sceneTitle(): string {
+    if (this.gameState.currentScene === 'hall') {
+      return '借阅大厅';
+    }
+    if (this.gameState.currentScene === 'stack') {
+      return '书库夹层';
+    }
+    if (this.gameState.currentScene === 'restroom') {
+      return '馆员休息室';
+    }
+    return '旧图书馆';
+  }
+
+  private goTo(scene: 'hall' | 'stack' | 'restroom'): void {
+    this.applyState(goSceneLogic(this.gameState, scene));
+  }
+
   build() {
-    Stack() {
-      if (this.gameState.currentScene === 'hall') {
-        Image($rawfile('beijing/hall.png'))
-          .width('100%')
-          .height('100%')
-          .objectFit(ImageFit.Cover);
-      } else if (this.gameState.currentScene === 'stack') {
-        Image($rawfile('beijing/stack.png'))
-          .width('100%')
-          .height('100%')
-          .objectFit(ImageFit.Cover);
-      } else if (this.gameState.currentScene === 'restroom') {
-        Image($rawfile('beijing/restroom.png'))
-          .width('100%')
-          .height('100%')
-          .objectFit(ImageFit.Cover);
-      }
+    Stack({ alignContent: Alignment.Center }) {
+      // 场景舞台：保持原图 1080×1920 的宽高比并以 Cover 方式铺满屏幕高度。
+      // 所有热点按钮的百分比坐标都相对这张原图，因此能准确落在图中对应物体上。
+      if (this.gameState.currentScene !== 'ending') {
+        Stack({ alignContent: Alignment.TopStart }) {
+          if (this.gameState.currentScene === 'hall') {
+            Image($rawfile('beijing/hall.png'))
+              .width('100%')
+              .height('100%')
+              .objectFit(ImageFit.Cover);
+          } else if (this.gameState.currentScene === 'stack') {
+            Image($rawfile('beijing/stack.png'))
+              .width('100%')
+              .height('100%')
+              .objectFit(ImageFit.Cover);
+          } else if (this.gameState.currentScene === 'restroom') {
+            Image($rawfile('beijing/restroom.png'))
+              .width('100%')
+              .height('100%')
+              .objectFit(ImageFit.Cover);
+          }
 
-      Column() {
-        Row() {
-          Text(`调查进度：${this.gameState.progress}/${TOTAL_PROGRESS}`)
-            .fontSize(16)
-            .fontWeight(FontWeight.Medium)
-            .fontColor('#FFE9C9');
-          Progress({ value: this.gameState.progress, total: TOTAL_PROGRESS })
-            .width('60%')
-            .color('#E4AE6D');
-        }
-        .width('100%')
-        .padding({ left: 20, right: 20, top: 14, bottom: 12 })
-        .backgroundColor('#B8120910');
-
-        Stack({ alignContent: Alignment.Top }) {
           if (this.gameState.currentScene === 'hall') {
             this.HallView();
           } else if (this.gameState.currentScene === 'stack') {
             this.StackView();
           } else if (this.gameState.currentScene === 'restroom') {
             this.RestroomView();
-          } else if (this.gameState.currentScene === 'ending') {
-            this.EndingView();
           }
         }
-        .width('100%')
-        .layoutWeight(1)
-        .animation({ duration: 300, curve: Curve.EaseInOut });
-
-        Row({ space: 12 }) {
-          Button('查看线索板')
-            .fontSize(15)
-            .fontColor('#FFE9C9')
-            .backgroundColor('#D92B141F')
-            .border({ width: 1, color: '#66D8A86B' })
-            .borderRadius(22)
-            .height(42)
-            .layoutWeight(1)
-            .onClick(() => { this.showClueBoard = true; });
-          Button('重新调查')
-            .fontSize(15)
-            .fontColor('#FFE9C9')
-            .backgroundColor('#B323131B')
-            .border({ width: 1, color: '#40D8A86B' })
-            .borderRadius(22)
-            .height(42)
-            .layoutWeight(1)
-            .onClick(() => this.onReset());
-        }
-        .width('100%')
-        .padding({ left: 20, right: 20, top: 10, bottom: 16 });
-
-        if (this.showMsgDialog) {
-          MessageDialog({
-            title: this.msgTitle,
-            content: this.msgContent,
-            onClose: () => { this.showMsgDialog = false; }
-          });
-        }
-        if (this.showClueBoard) {
-          ClueBoard({
-            clues: this.gameState.clues,
-            onClose: () => { this.showClueBoard = false; }
-          });
-        }
-        if (this.showEndingChoice) {
-          EndingChoiceDialog({
-            onChoose: (type: 'secret' | 'report') => {
-              this.showEndingChoice = false;
-              this.applyState(chooseEndingLogic(this.gameState, type));
-            },
-            onCancel: () => { this.showEndingChoice = false; }
-          });
-        }
+        .height('100%')
+        .aspectRatio(1080 / 1920);
       }
-      .width('100%')
-      .height('100%');
+
+      if (this.gameState.currentScene !== 'ending') {
+        Column() {
+          this.TopHud();
+          Blank();
+          this.BottomHud();
+        }
+        .width('100%')
+        .height('100%')
+        .hitTestBehavior(HitTestMode.Transparent);
+      } else {
+        this.EndingView();
+      }
+
+      if (this.showClueReveal) {
+        ClueReveal({
+          clueId: this.revealClueId,
+          onDismiss: () => { this.showClueReveal = false; }
+        })
+      }
+      if (this.showClueBoard) {
+        ClueBoard({
+          clues: this.gameState.clues,
+          onClose: () => { this.showClueBoard = false; }
+        })
+      }
+      if (this.showEndingChoice) {
+        EndingChoiceDialog({
+          onChoose: (type: 'secret' | 'report') => {
+            this.showEndingChoice = false;
+            this.applyState(chooseEndingLogic(this.gameState, type));
+          },
+          onCancel: () => { this.showEndingChoice = false; }
+        })
+      }
+      if (this.showMsgDialog) {
+        MessageDialog({
+          title: this.msgTitle,
+          content: this.msgContent,
+          onClose: () => { this.showMsgDialog = false; }
+        })
+      }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#1A0D16');
+    .backgroundColor('#140A11');
+  }
+
+  @Builder TopHud() {
+    Row() {
+      Column({ space: 3 }) {
+        Text('旧图书馆')
+          .fontSize(11)
+          .fontColor('#D9B88F')
+          .letterSpacing(4);
+        Text(this.sceneTitle())
+          .fontSize(21)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#FFE6B8')
+          .letterSpacing(1)
+          .textShadow({ radius: 10, color: '#E6110810', offsetX: 0, offsetY: 2 });
+      }
+      .alignItems(HorizontalAlign.Start);
+
+      Blank();
+
+      Column({ space: 6 }) {
+        Text(`调查进度 ${this.gameState.progress}/${TOTAL_PROGRESS}`)
+          .fontSize(13)
+          .fontColor('#FFE9C9');
+        Progress({ value: this.gameState.progress, total: TOTAL_PROGRESS })
+          .width(112)
+          .height(7)
+          .color('#E4AE6D')
+          .backgroundColor('#59B88A5E');
+      }
+      .alignItems(HorizontalAlign.End);
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 12, bottom: 12 })
+    .alignItems(VerticalAlign.Center)
+    .backgroundColor('#B8120910');
+  }
+
+  @Builder BottomHud() {
+    Row({ space: 12 }) {
+      Button('查看线索板')
+        .fontSize(15)
+        .fontColor('#FFE9C9')
+        .backgroundColor('#D92B141F')
+        .border({ width: 1, color: '#66D8A86B' })
+        .borderRadius(22)
+        .height(42)
+        .layoutWeight(1)
+        .onClick(() => { this.showClueBoard = true; });
+      Button('重新调查')
+        .fontSize(15)
+        .fontColor('#FFE9C9')
+        .backgroundColor('#B323131B')
+        .border({ width: 1, color: '#40D8A86B' })
+        .borderRadius(22)
+        .height(42)
+        .layoutWeight(1)
+        .onClick(() => this.onReset());
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 10, bottom: 16 });
+  }
+
+  @Builder Hotspot(label: string, left: string, top: string, widthValue: string, onTap: () => void) {
+    Button(label)
+      .width(widthValue)
+      .height(42)
+      .fontSize(15)
+      .fontWeight(FontWeight.Medium)
+      .fontColor('#FFF3DD')
+      .backgroundColor('#D92A131C')
+      .border({ width: 1, color: '#66E2B479' })
+      .borderRadius(22)
+      .shadow({ radius: 12, color: '#88000000', offsetX: 0, offsetY: 4 })
+      .position({ x: left, y: top })
+      .onClick(onTap);
   }
 
   @Builder HallView() {
-    Column({ space: 12 }) {
-      Text('【旧图书馆 · 借阅大厅】')
-        .fontSize(20)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#FFE6B8')
-        .textShadow({ radius: 10, color: '#E6110810', offsetX: 0, offsetY: 2 });
-      Button('询问管理员')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#D92A131C')
-        .border({ width: 1, color: '#66E2B479' })
-        .borderRadius(12)
-        .onClick(() => {
-          const r = talkAdminLogic(this.gameState);
-          if (!r.firstTime) {
-            this.showMessage('提示', '管理员：该说的我都说了。');
-            return;
-          }
-          this.applyState(r.state);
-          this.showMessage('提示', '管理员：老先生昨天来过，神色低落。地上好像落下一张纸。');
-        });
-      Button('查看地面')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#D92A131C')
-        .border({ width: 1, color: '#66E2B479' })
-        .borderRadius(12)
-        .onClick(() => this.onCollectClue('note'));
-      Button('前往书库夹层')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#D92A131C')
-        .border({ width: 1, color: '#66E2B479' })
-        .borderRadius(12)
-        .onClick(() => this.applyState(goSceneLogic(this.gameState, 'stack')));
-    }
-    .margin({ top: 16 });
+    // 管理员：落在左侧管理员黑影的胸口位置。
+    this.Hotspot('管理员', '8%', '66.5%', '24%', () => {
+      const r = talkAdminLogic(this.gameState);
+      if (!r.firstTime) {
+        this.showMessage('提示', '管理员：该说的我都说了。');
+        return;
+      }
+      this.applyState(r.state);
+      this.showMessage('提示', '管理员：老先生昨天来过，神色低落。地上好像落下一张纸。');
+    });
+
+    // 查看地面：屏幕下方、地毯的上方。
+    this.Hotspot('查看地面', '34%', '82.8%', '32%', () => {
+      this.onCollectClue('note');
+    });
+
+    // 前往书库夹层：贴着屏幕右侧的箭头式入口。
+    this.Hotspot('前往书库夹层->', '56%', '47.5%', '38%', () => {
+      this.goTo('stack');
+    });
   }
 
   @Builder StackView() {
-    Column({ space: 12 }) {
-      Text('【旧图书馆 · 书库夹层】')
-        .fontSize(20)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#FFE6B8')
-        .textShadow({ radius: 10, color: '#E6110810', offsetX: 0, offsetY: 2 });
-      Button('翻找书架')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#D92A131C')
-        .border({ width: 1, color: '#66E2B479' })
-        .borderRadius(12)
-        .onClick(() => this.onCollectClue('bookmark'));
-      Button('查看角落木盒')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#D92A131C')
-        .border({ width: 1, color: '#66E2B479' })
-        .borderRadius(12)
-        .onClick(() => this.onCollectClue('seal'));
-      Button('前往休息室')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#D92A131C')
-        .border({ width: 1, color: '#66E2B479' })
-        .borderRadius(12)
-        .onClick(() => this.applyState(goSceneLogic(this.gameState, 'restroom')));
-      Button('返回大厅')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#D92A131C')
-        .border({ width: 1, color: '#66E2B479' })
-        .borderRadius(12)
-        .onClick(() => this.applyState(goSceneLogic(this.gameState, 'hall')));
-    }
-    .margin({ top: 16 });
+    // 左上：书架
+    this.Hotspot('翻找书架', '8%', '30.5%', '29%', () => {
+      this.onCollectClue('bookmark');
+    });
+
+    // 左中：通往休息室
+    this.Hotspot('前往休息室->', '56%', '51%', '36%', () => {
+      this.goTo('restroom');
+    });
+
+    // 左下：返回大厅
+    this.Hotspot('<-返回大厅', '7%', '51%', '31%', () => {
+      this.goTo('hall');
+    });
+
+    // 左下角：叠在图中木盒上
+    this.Hotspot('查看角落木盒', '10%', '81.7%', '32%', () => {
+      this.onCollectClue('seal');
+    });
   }
 
   @Builder RestroomView() {
-    Column({ space: 12 }) {
-      Text('【旧图书馆 · 馆员休息室】')
-        .fontSize(20)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#FFE6B8')
-        .textShadow({ radius: 10, color: '#E6110810', offsetX: 0, offsetY: 2 });
-      Button('查看桌面')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#D92A131C')
-        .border({ width: 1, color: '#66E2B479' })
-        .borderRadius(12)
-        .onClick(() => this.onCollectClue('tea'));
-      Button('尝试打开抽屉')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#D92A131C')
-        .border({ width: 1, color: '#66E2B479' })
-        .borderRadius(12)
-        .onClick(() => {
-          const r = openDrawerLogic(this.gameState);
-          if (r.result === 'already') {
-            this.showMessage('提示', '抽屉已经空了。');
-          } else if (r.result === 'noNote') {
-            this.showMessage('提示', '抽屉上锁了，需要提示才能打开。');
-          } else {
-            this.applyState(r.state);
-            this.showMessage('获得线索', getClueText('diary'));
-          }
-        });
-      Button('观察窗台')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#D92A131C')
-        .border({ width: 1, color: '#66E2B479' })
-        .borderRadius(12)
-        .onClick(() => {
-          const r = observeWindowLogic(this.gameState);
-          if (r.result === 'noBookmark') {
-            this.showMessage('提示', '光线太暗，看不清窗台物品。');
-          } else {
-            this.applyState(r.state);
-            this.showMessage('获得线索', getClueText('recorder'));
-          }
-        });
-      Button('提交推理，做出判断')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#E08A3B36')
-        .border({ width: 1, color: '#99F3C889' })
-        .borderRadius(12)
-        .onClick(() => {
-          const r = submitReasoningLogic(this.gameState);
-          if (r.action === 'choice') {
-            this.showEndingChoice = true;
-          } else if (r.action === 'insufficient') {
-            this.showMessage('提示', '证据不足，还不能下定论，继续搜集线索。');
-          } else {
-            this.applyState(r.state);
-          }
-        });
-      Button('返回书库夹层')
-        .height(42)
-        .fontSize(15)
-        .fontColor('#FFF3DD')
-        .backgroundColor('#D92A131C')
-        .border({ width: 1, color: '#66E2B479' })
-        .borderRadius(12)
-        .onClick(() => this.applyState(goSceneLogic(this.gameState, 'stack')));
-    }
-    .margin({ top: 16 });
+    // 提交推理：保持原来的位置（屏幕中间偏上）。
+    Button('提交推理，做出判断')
+      .width('42%')
+      .height(42)
+      .fontSize(15)
+      .fontWeight(FontWeight.Medium)
+      .fontColor('#FFF3DD')
+      .backgroundColor('#E08A3B36')
+      .border({ width: 1, color: '#99F3C889' })
+      .borderRadius(22)
+      .shadow({ radius: 12, color: '#88000000', offsetX: 0, offsetY: 4 })
+      .position({ x: '29%', y: '33.5%' })
+      .onClick(() => {
+        const r = submitReasoningLogic(this.gameState);
+        if (r.action === 'choice') {
+          this.showEndingChoice = true;
+        } else if (r.action === 'insufficient') {
+          this.showMessage('提示', '证据不足，还不能下定论，继续搜集线索。');
+        } else {
+          this.applyState(r.state);
+        }
+      });
+
+    // 返回书库夹层：保持原来的位置（提交推理的下方），只改文案与箭头。
+    this.Hotspot('<-返回书库夹层', '32%', '40.5%', '36%', () => {
+      this.goTo('stack');
+    });
+
+    // 三个搜查热点按“窗台 → 桌面 → 抽屉”从上到下排列，与画面中的物体对应。
+    // 观察窗台位于返回书库夹层的下方，正落在窗台上。
+    this.Hotspot('观察窗台', '36%', '59%', '28%', () => {
+      const r = observeWindowLogic(this.gameState);
+      if (r.result === 'noBookmark') {
+        this.showMessage('提示', '光线太暗，看不清窗台物品。');
+      } else {
+        this.applyState(r.state);
+        this.revealClue('recorder');
+      }
+    });
+
+    this.Hotspot('查看桌面', '36%', '68.3%', '28%', () => {
+      this.onCollectClue('tea');
+    });
+
+    this.Hotspot('尝试打开抽屉', '33%', '78.5%', '34%', () => {
+      const r = openDrawerLogic(this.gameState);
+      if (r.result === 'already') {
+        this.showMessage('提示', '抽屉已经空了。');
+      } else if (r.result === 'noNote') {
+        this.showMessage('提示', '抽屉上锁了，需要提示才能打开。');
+      } else {
+        this.applyState(r.state);
+        this.revealClue('diary');
+      }
+    });
   }
 
   @Builder EndingView() {
-    Column({ space: 20 }) {
-      Text('【推理结论】')
-        .fontSize(22)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#FFE0A6');
+    Column({ space: 16 }) {
+      Text('推 理 结 论')
+        .fontSize(14)
+        .fontColor('#D8B88F')
+        .letterSpacing(6);
       if (this.gameState.endingType === 'secret') {
-        Text('结局：善意隐瞒\n你判断老人主动藏起遗稿，不愿作品被商业化。你选择尊重他的意愿，保守秘密。')
-          .fontColor('#FFF3E2');
+        Text('善意隐瞒')
+          .fontSize(30)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#FFE0A6');
+        Text('你判断老人主动藏起遗稿，\n不愿作品被商业化。\n你选择尊重他的意愿，保守秘密。')
+          .fontSize(16)
+          .fontColor('#FFF3E2')
+          .lineHeight(28)
+          .textAlign(TextAlign.Center);
       } else {
-        Text('结局：公开真相\n录音证明临时工私自转移手稿，你上报馆方，找回遗稿。')
-          .fontColor('#FFF3E2');
+        Text('公开真相')
+          .fontSize(30)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#FFE0A6');
+        Text('录音证明临时工私自转移手稿。\n你上报馆方，找回了遗稿。')
+          .fontSize(16)
+          .fontColor('#FFF3E2')
+          .lineHeight(28)
+          .textAlign(TextAlign.Center);
       }
       Button('重新开始')
+        .width('62%')
+        .height(44)
+        .fontSize(16)
         .fontColor('#2A1620')
         .backgroundColor('#E4B06B')
         .borderRadius(22)
+        .margin({ top: 10 })
         .onClick(() => this.onReset());
     }
     .width('88%')
-    .padding({ left: 22, right: 22, top: 24, bottom: 24 })
-    .margin({ top: 180 })
-    .backgroundColor('#D921101A')
+    .padding({ left: 24, right: 24, top: 30, bottom: 26 })
+    .backgroundColor('#E61E101A')
     .border({ width: 1, color: '#66D8A86B' })
-    .borderRadius(22);
+    .borderRadius(26)
+    .shadow({ radius: 30, color: '#99000000', offsetX: 0, offsetY: 10 })
+    .align(Alignment.Center);
   }
 }
