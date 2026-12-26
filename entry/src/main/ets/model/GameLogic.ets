@@ -10,6 +10,8 @@ import {
   OpenDrawerResult,
   ObserveWindowResult,
   SubmitReasoningResult,
+  AssociateCluesResult,
+  DeductionClueId,
   DRAWER_PASSWORD
 } from './GameTypes';
 
@@ -69,6 +71,37 @@ export function observeWindowLogic(state: GameState): ObserveWindowResult {
     return { state: cloneState(state), result: 'noBookmark' };
   }
   return { state: collectClueLogic(state, 'recorder'), result: 'found' };
+}
+
+function matchesSelected(selected: string[], first: string, second: string, third: string): boolean {
+  return selected.length === 3 && selected.includes(first) && selected.includes(second) && selected.includes(third);
+}
+
+export function associateCluesLogic(state: GameState, selected: string[]): AssociateCluesResult {
+  if (selected.length !== 3) {
+    return { state: cloneState(state), result: 'invalid', clueId: '' };
+  }
+  for (let i = 0; i < selected.length; i++) {
+    if (!state.clues.includes(selected[i])) {
+      return { state: cloneState(state), result: 'failed', clueId: '' };
+    }
+  }
+  let clueId: DeductionClueId | '' = '';
+  if (matchesSelected(selected, 'bookmark', 'recorder', 'tea')) {
+    clueId = 'deduction_a';
+  } else if (matchesSelected(selected, 'seal', 'note', 'diary')) {
+    clueId = 'deduction_b';
+  }
+  if (clueId === '') {
+    return { state: cloneState(state), result: 'failed', clueId: '' };
+  }
+  if (state.clues.includes(clueId)) {
+    return { state: cloneState(state), result: 'already', clueId: clueId };
+  }
+  // 联想线索是额外发现，只加入线索板，不占用原有 7 点调查进度。
+  const next = cloneState(state);
+  next.clues.push(clueId);
+  return { state: next, result: 'success', clueId: clueId };
 }
 
 export function goSceneLogic(state: GameState, scene: SceneId): GameState {

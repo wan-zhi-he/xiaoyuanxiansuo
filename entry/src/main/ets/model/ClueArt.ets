@@ -1,6 +1,6 @@
 /**
  * 线索插画的统一资源入口。
- * 六张图都由原始线索素材重新调色、补光并装进同一套暗酒红 / 古金画框，
+ * 插画都由原始线索素材重新调色、补光并装进同一套暗酒红 / 古金画框，
  * 让它们和旧图书馆场景的色调保持一致。
  */
 export function getClueArt(clueId: string): Resource {
@@ -21,6 +21,12 @@ export function getClueArt(clueId: string): Resource {
   }
   if (clueId === 'seal') {
     return $rawfile('clue/seal.png');
+  }
+  if (clueId === 'deduction_a') {
+    return $rawfile('clue/recorder.png');
+  }
+  if (clueId === 'deduction_b') {
+    return $rawfile('clue/diary.png');
   }
   return $rawfile('clue/note.png');
 }

@@ -14,6 +14,7 @@ export function createGameFlags(): GameFlags {
 
 export type SceneId = 'hall' | 'stack' | 'restroom' | 'ending';
 export type EndingType = 'none' | 'secret' | 'report';
+export type DeductionClueId = 'deduction_a' | 'deduction_b';
 
 export interface GameState {
   currentScene: SceneId;
@@ -35,6 +36,8 @@ export function createClueMap(): Map<string, ClueItem> {
   m.set('diary', { name: '抽屉日记', desc: '记录他不想手稿被商业出版' });
   m.set('recorder', { name: '窗边录音笔', desc: '录下临时工转移手稿的对话' });
   m.set('seal', { name: '藏书印章', desc: '只属于老馆员的私章' });
+  m.set('deduction_a', { name: '线索A', desc: '种种迹象表明，是临时工偷走了手稿，但管理员在其中扮演了什么身份呢？' });
+  m.set('deduction_b', { name: '线索B', desc: '看来是老馆员不愿作品被商业出版，昨天偷偷拿走了手稿。' });
   return m;
 }
 
@@ -71,4 +74,10 @@ export interface SubmitReasoningResult {
   state: GameState;
   action: 'choice' | 'auto' | 'insufficient';
   ending: EndingType;
+}
+
+export interface AssociateCluesResult {
+  state: GameState;
+  result: 'invalid' | 'failed' | 'success' | 'already';
+  clueId: DeductionClueId | '';
 }

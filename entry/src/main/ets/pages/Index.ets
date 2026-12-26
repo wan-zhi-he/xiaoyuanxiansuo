@@ -7,7 +7,8 @@ import {
   observeWindowLogic,
   goSceneLogic,
   chooseEndingLogic,
-  submitReasoningLogic
+  submitReasoningLogic,
+  associateCluesLogic
 } from '../model/GameLogic';
 import { GameStorage } from '../model/GameStorage';
 import { MessageDialog, EndingChoiceDialog, PasswordDialog } from '../commponent/Dialogs';
@@ -108,6 +109,21 @@ struct Index {
     return true;
   }
 
+  private onAssociateClues(clueIds: string[]): void {
+    const r = associateCluesLogic(this.gameState, clueIds);
+    if (r.result === 'success') {
+      this.showClueBoard = false;
+      this.applyState(r.state);
+      this.revealClue(r.clueId);
+    } else if (r.result === 'already') {
+      this.showMessage('联想结果', '这条线索已经联想出来了。');
+    } else if (r.result === 'invalid') {
+      this.showMessage('提示', '请选择 3 条线索');
+    } else {
+      this.showMessage('联想失败', '什么都没得出来，在想想吧');
+    }
+  }
+
   private sceneTitle(): string {
     if (this.gameState.currentScene === 'hall') {
       return '借阅大厅';
@@ -182,6 +198,7 @@ struct Index {
       if (this.showClueBoard) {
         ClueBoard({
           clues: this.gameState.clues,
+          onAssociate: (clueIds: string[]) => { this.onAssociateClues(clueIds); },
           onClose: () => { this.showClueBoard = false; }
         })
       }

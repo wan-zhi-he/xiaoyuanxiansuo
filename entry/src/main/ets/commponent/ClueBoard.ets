@@ -8,7 +8,11 @@ import { getClueArt } from '../model/ClueArt';
 @Component
 export struct ClueBoard {
   @Prop clues: string[];
+  @State associating: boolean = false;
+  @State selectedClues: string[] = [];
+  @State associationNotice: string = '';
   onClose: () => void = () => {};
+  onAssociate: (clueIds: string[]) => void = () => {};
 
   private clueName(id: string): string {
     const item: ClueItem | undefined = CLUE_MAP.get(id);
@@ -18,6 +22,63 @@ export struct ClueBoard {
   private clueDesc(id: string): string {
     const item: ClueItem | undefined = CLUE_MAP.get(id);
     return item ? item.desc : '';
+  }
+
+  private isSelected(id: string): boolean {
+    return this.selectedClues.includes(id);
+  }
+
+  private stopAssociation(): void {
+    this.associating = false;
+    this.selectedClues = [];
+    this.associationNotice = '';
+  }
+
+  private toggleClue(id: string): void {
+    if (!this.associating) {
+      return;
+    }
+    this.associationNotice = '';
+    if (this.selectedClues.includes(id)) {
+      this.selectedClues = this.selectedClues.filter((item: string) => item !== id);
+      return;
+    }
+    if (this.selectedClues.length >= 3) {
+      this.associationNotice = '最多选择 3 条线索，请先取消一条';
+      return;
+    }
+    this.selectedClues = [...this.selectedClues, id];
+  }
+
+  private associationTip(): string {
+    if (this.associationNotice.length > 0) {
+      return this.associationNotice;
+    }
+    const count: number = this.selectedClues.length;
+    if (count === 0) {
+      return '请选择 3 条线索，选好后再次点击「联想」';
+    }
+    if (count < 3) {
+      return `已选择 ${count}/3 条线索`;
+    }
+    return '已选满 3 条，再次点击「联想」确认';
+  }
+
+  private handleAssociationTap(): void {
+    if (!this.associating) {
+      this.associating = true;
+      this.selectedClues = [];
+      this.associationNotice = '';
+      return;
+    }
+    if (this.selectedClues.length !== 3) {
+      this.associationNotice = '请选择 3 条线索';
+      return;
+    }
+    const selected: string[] = [...this.selectedClues];
+    this.selectedClues = [];
+    this.associationNotice = '';
+    this.onAssociate(selected);
   }
 
   build() {
@@ -30,22 +91,28 @@ export struct ClueBoard {
               .fontWeight(FontWeight.Bold)
               .fontColor('#FFE6B8')
               .letterSpacing(4);
-            Text('旧图书馆 · 调查手记')
-              .fontSize(12)
-              .fontColor('#C9AD8B')
-              .letterSpacing(1);
+            Text(`已收集 ${this.clues.length} 条`)
+              .fontSize(13)
+              .fontColor('#E4AE6D')
+              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+              .backgroundColor('#332A1820')
+              .border({ width: 1, color: '#40D8A86B' })
+              .borderRadius(14);
           }
           .alignItems(HorizontalAlign.Start);
 
           Blank();
 
-          Text(`已收集 ${this.clues.length} 条`)
-            .fontSize(13)
-            .fontColor('#E4AE6D')
-            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-            .backgroundColor('#332A1820')
-            .border({ width: 1, color: '#40D8A86B' })
-            .borderRadius(14);
+          Button('联想')
+            .height(36)
+            .fontSize(15)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.associating ? '#2A1620' : '#FFE6B8')
+            .backgroundColor(this.associating ? '#E4B06B' : '#592A1820')
+            .border({ width: 1, color: this.associating ? '#FFE9C9' : '#66D8A86B' })
+            .borderRadius(18)
+            .padding({ left: 18, right: 18 })
+            .onClick(() => this.handleAssociationTap());
         }
         .width('100%')
         .alignItems(VerticalAlign.Center);
@@ -53,6 +120,31 @@ export struct ClueBoard {
         Divider()
           .color('#33D8A86B')
           .margin({ top: 14, bottom: 14 });
+
+        if (this.associating) {
+          Row({ space: 8 }) {
+            Text(this.associationTip())
+              .fontSize(13)
+              .fontColor(this.associationNotice.length > 0 ? '#FFB4A4' : '#E4AE6D')
+              .lineHeight(20)
+              .layoutWeight(1);
+            Button('退出')
+              .height(28)
+              .fontSize(12)
+              .fontColor('#E4AE6D')
+              .backgroundColor('#33140C12')
+              .border({ width: 1, color: '#40D8A86B' })
+              .borderRadius(14)
+              .onClick(() => this.stopAssociation());
+          }
+          .width('100%')
+          .padding({ left: 12, right: 8, top: 8, bottom: 8 })
+          .alignItems(VerticalAlign.Center)
+          .backgroundColor('#332A1820')
+          .border({ width: 1, color: '#40D8A86B' })
+          .borderRadius(14)
+          .margin({ bottom: 10 });
+        }
 
         if (this.clues.length === 0) {
           Column({ space: 10 }) {
@@ -77,13 +169,16 @@ export struct ClueBoard {
           List({ space: 12 }) {
             ForEach(this.clues, (id: string) => {
               ListItem() {
-                Row({ space: 12 }) {
+                Row({ space: 10 }) {
                   Image(getClueArt(id))
                     .width(68)
                     .height(68)
                     .objectFit(ImageFit.Cover)
                     .borderRadius(12)
-                    .border({ width: 1, color: '#66D8A86B' });
+                    .border({
+                      width: 1,
+                      color: this.isSelected(id) ? '#F2D49A' : '#66D8A86B'
+                    });
                   Column({ space: 5 }) {
                     Text(this.clueName(id))
                       .fontSize(18)
@@ -99,13 +194,30 @@ export struct ClueBoard {
                   }
                   .alignItems(HorizontalAlign.Start)
                   .layoutWeight(1);
+                  if (this.associating) {
+                    Text(this.isSelected(id) ? '✓' : '')
+                      .width(26)
+                      .height(26)
+                      .lineHeight(26)
+                      .fontSize(16)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor('#2A1620')
+                      .textAlign(TextAlign.Center)
+                      .backgroundColor(this.isSelected(id) ? '#E4B06B' : '#33140C12')
+                      .border({ width: 1, color: this.isSelected(id) ? '#FFE9C9' : '#66D8A86B' })
+                      .borderRadius(13);
+                  }
                 }
                 .width('100%')
                 .padding(11)
                 .alignItems(VerticalAlign.Center)
-                .backgroundColor('#99241620')
-                .border({ width: 1, color: '#26D8A86B' })
-                .borderRadius(16);
+                .backgroundColor(this.isSelected(id) ? '#CC3C202B' : '#99241620')
+                .border({
+                  width: this.isSelected(id) ? 2 : 1,
+                  color: this.isSelected(id) ? '#F2D49A' : '#26D8A86B'
+                })
+                .borderRadius(16)
+                .onClick(() => this.toggleClue(id));
               }
             }, (id: string) => id);
           }
