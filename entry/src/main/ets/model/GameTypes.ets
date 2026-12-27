@@ -26,13 +26,18 @@ export interface GameState {
   endingType: EndingType;
 }
 
-export const TOTAL_PROGRESS: number = 7;
 export const DRAWER_PASSWORD: string = '1234';
+
+// 管理员对话原文。
+export const ADMIN_TESTIMONY_TEXT: string =
+  '老先生昨天来过，神色低落。地上好像落下一张纸。';
+export const ADMIN_CONFESSION_TEXT: string =
+  '都到这一步了，我不能再瞒下去。是我指使临时工偷走手稿的……老馆长那么信任我，把图书馆交到我手里，我却辜负了他，实在愧对老馆长。我会去自首，把一切都说清楚。';
 
 export function createClueMap(): Map<string, ClueItem> {
   const m = new Map<string, ClueItem>();
   m.set('note', { name: '褪色便签', desc: `抽#的##${DRAWER_PASSWORD}` });
-  m.set('bookmark', { name: '破损书签', desc: '老馆员自制书签，上面有窗口标记' });
+  m.set('bookmark', { name: '破损书签', desc: '一张书签，上面有窗口标记' });
   m.set('tea', { name: '半杯凉茶', desc: '茶水还微凉，离开时间不长' });
   m.set('diary', { name: '抽屉日记', desc: '记录他不想手稿被商业出版' });
   m.set('recorder', { name: '窗边录音笔', desc: '录下临时工转移手稿的对话' });
@@ -44,6 +49,9 @@ export function createClueMap(): Map<string, ClueItem> {
 }
 
 export const CLUE_MAP: Map<string, ClueItem> = createClueMap();
+
+// 调查进度上限为全部线索数量，加上首次与管理员对话并获得查看地面入口的一次进度。
+export const TOTAL_PROGRESS: number = CLUE_MAP.size + 1;
 
 export function createInitState(): GameState {
   return {

@@ -43,10 +43,6 @@ export struct ClueBoard {
       this.selectedClues = this.selectedClues.filter((item: string) => item !== id);
       return;
     }
-    if (this.selectedClues.length >= 3) {
-      this.associationNotice = '最多选择 3 条线索，请先取消一条';
-      return;
-    }
     this.selectedClues = [...this.selectedClues, id];
   }
 
@@ -56,12 +52,12 @@ export struct ClueBoard {
     }
     const count: number = this.selectedClues.length;
     if (count === 0) {
-      return '请选择 3 条线索，选好后再次点击「联想」';
+      return '请选择两条或以上的线索，选好后再次点击「联想」';
     }
-    if (count < 3) {
-      return `已选择 ${count}/3 条线索`;
+    if (count < 2) {
+      return `已选择 ${count} 条线索，请再选择至少 ${2 - count} 条`;
     }
-    return '已选满 3 条，再次点击「联想」确认';
+    return `已选择 ${count} 条线索，再次点击「联想」确认`;
   }
 
   private handleAssociationTap(): void {
@@ -71,8 +67,8 @@ export struct ClueBoard {
       this.associationNotice = '';
       return;
     }
-    if (this.selectedClues.length !== 3) {
-      this.associationNotice = '请选择 3 条线索';
+    if (this.selectedClues.length < 2) {
+      this.associationNotice = '请选择两条或以上的线索';
       return;
     }
     const selected: string[] = [...this.selectedClues];
@@ -188,9 +184,7 @@ export struct ClueBoard {
                     Text(this.clueDesc(id))
                       .fontSize(14)
                       .fontColor('#D8C4B3')
-                      .lineHeight(22)
-                      .maxLines(3)
-                      .textOverflow({ overflow: TextOverflow.Ellipsis });
+                      .lineHeight(22);
                   }
                   .alignItems(HorizontalAlign.Start)
                   .layoutWeight(1);

@@ -44,6 +44,64 @@ export struct MessageDialog {
 }
 
 @Component
+export struct ConfirmDialog {
+  @Prop title: string;
+  @Prop content: string;
+  @Prop confirmText: string;
+  @Prop cancelText: string;
+  onConfirm: () => void = () => {};
+  onCancel: () => void = () => {};
+
+  build() {
+    Stack({ alignContent: Alignment.Center }) {
+      Column() {
+        Text(this.title)
+          .fontSize(21)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#FFE0A6')
+          .letterSpacing(2)
+          .margin({ bottom: 14 });
+        Text(this.content)
+          .fontSize(16)
+          .fontColor('#EAD5C2')
+          .lineHeight(27)
+          .textAlign(TextAlign.Center);
+        Row({ space: 12 }) {
+          Button(this.cancelText)
+            .layoutWeight(1)
+            .height(42)
+            .fontSize(15)
+            .fontColor('#E4AE6D')
+            .backgroundColor('#33140C12')
+            .border({ width: 1, color: '#40D8A86B' })
+            .borderRadius(22)
+            .onClick(() => this.onCancel());
+          Button(this.confirmText)
+            .layoutWeight(1)
+            .height(42)
+            .fontSize(16)
+            .fontColor('#2A1620')
+            .backgroundColor('#E4B06B')
+            .borderRadius(22)
+            .onClick(() => this.onConfirm());
+        }
+        .width('100%')
+        .margin({ top: 22 });
+      }
+      .width('84%')
+      .padding({ left: 24, right: 24, top: 26, bottom: 22 })
+      .backgroundColor('#F51B0F17')
+      .border({ width: 1, color: '#66D8A86B' })
+      .borderRadius(24)
+      .shadow({ radius: 30, color: '#99000000', offsetX: 0, offsetY: 8 });
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#B30B060B');
+  }
+}
+
+@Component
 export struct PasswordDialog {
   onSubmit: (password: string) => boolean = () => false;
   onCancel: () => void = () => {};
@@ -156,36 +214,39 @@ export struct EndingChoiceDialog {
           .lineHeight(24)
           .textAlign(TextAlign.Center);
 
-        Button(this.canReport ? '公开真相：上报馆方，找回遗稿' : '公开真相（需要线索A）')
-          .width('100%')
-          .height(46)
-          .fontSize(15)
-          .fontColor(this.canReport ? '#FFE7C2' : '#8F7C78')
-          .backgroundColor(this.canReport ? '#4D2A1A22' : '#26140C12')
-          .border({ width: 1, color: this.canReport ? '#66D8A86B' : '#26D8A86B' })
-          .borderRadius(16)
-          .enabled(this.canReport)
-          .onClick(() => { this.onChoose('report'); });
-        Button(this.canSecret ? '善意隐瞒：尊重老人意愿，保守秘密' : '善意隐瞒（需要线索B）')
-          .width('100%')
-          .height(46)
-          .fontSize(15)
-          .fontColor(this.canSecret ? '#FFE7C2' : '#8F7C78')
-          .backgroundColor(this.canSecret ? '#4D2A1A22' : '#26140C12')
-          .border({ width: 1, color: this.canSecret ? '#66D8A86B' : '#26D8A86B' })
-          .borderRadius(16)
-          .enabled(this.canSecret)
-          .onClick(() => { this.onChoose('secret'); });
-        Button(this.canSurrender ? '自首：让管理员面对自己的罪责' : '自首（需要线索C）')
-          .width('100%')
-          .height(46)
-          .fontSize(15)
-          .fontColor(this.canSurrender ? '#FFE7C2' : '#8F7C78')
-          .backgroundColor(this.canSurrender ? '#4D2A1A22' : '#26140C12')
-          .border({ width: 1, color: this.canSurrender ? '#66D8A86B' : '#26D8A86B' })
-          .borderRadius(16)
-          .enabled(this.canSurrender)
-          .onClick(() => { this.onChoose('surrender'); });
+        if (this.canReport) {
+          Button('公开真相：上报馆方，找回遗稿')
+            .width('100%')
+            .height(46)
+            .fontSize(15)
+            .fontColor('#FFE7C2')
+            .backgroundColor('#4D2A1A22')
+            .border({ width: 1, color: '#66D8A86B' })
+            .borderRadius(16)
+            .onClick(() => { this.onChoose('report'); });
+        }
+        if (this.canSecret) {
+          Button('善意隐瞒：尊重老人意愿，保守秘密')
+            .width('100%')
+            .height(46)
+            .fontSize(15)
+            .fontColor('#FFE7C2')
+            .backgroundColor('#4D2A1A22')
+            .border({ width: 1, color: '#66D8A86B' })
+            .borderRadius(16)
+            .onClick(() => { this.onChoose('secret'); });
+        }
+        if (this.canSurrender) {
+          Button('自首：让管理员面对自己的罪责')
+            .width('100%')
+            .height(46)
+            .fontSize(15)
+            .fontColor('#FFE7C2')
+            .backgroundColor('#4D2A1A22')
+            .border({ width: 1, color: '#66D8A86B' })
+            .borderRadius(16)
+            .onClick(() => { this.onChoose('surrender'); });
+        }
         Button('再想想')
           .width('58%')
           .height(42)

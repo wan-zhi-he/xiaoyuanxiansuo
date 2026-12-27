@@ -1,5 +1,12 @@
 import common from '@ohos.app.ability.common';
-import { GameState, createInitState, TOTAL_PROGRESS, EndingChoice } from '../model/GameTypes';
+import {
+  GameState,
+  createInitState,
+  TOTAL_PROGRESS,
+  EndingChoice,
+  ADMIN_TESTIMONY_TEXT,
+  ADMIN_CONFESSION_TEXT
+} from '../model/GameTypes';
 import {
   collectClueLogic,
   talkAdminLogic,
@@ -9,10 +16,12 @@ import {
   chooseEndingLogic,
   submitReasoningLogic,
   associateCluesLogic,
-  getAvailableEndings
+  getAvailableEndings,
+  hasAllKeyClues,
+  hasCollectedAllClues
 } from '../model/GameLogic';
 import { GameStorage } from '../model/GameStorage';
-import { MessageDialog, EndingChoiceDialog, PasswordDialog } from '../commponent/Dialogs';
+import { MessageDialog, EndingChoiceDialog, PasswordDialog, ConfirmDialog } from '../commponent/Dialogs';
 import { ClueBoard } from '../commponent/ClueBoard';
 import { ClueReveal } from '../commponent/ClueReveal';
 
@@ -24,6 +33,7 @@ struct Index {
   @State showClueReveal: boolean = false;
   @State revealClueId: string = '';
   @State showMsgDialog: boolean = false;
+  @State showSubmitConfirm: boolean = false;
   @State showEndingChoice: boolean = false;
   @State showPasswordDialog: boolean = false;
   @State msgTitle: string = '';
@@ -61,9 +71,22 @@ struct Index {
     this.showClueReveal = true;
   }
 
+  private showNoClueMessage(): void {
+    if (hasCollectedAllClues(this.gameState)) {
+      this.showMessage('提示', '线索已经全部收集完了');
+      return;
+    }
+    this.showMessage('提示', '这里没有线索了，去别的地方找找吧');
+  }
+
   private onCollectClue(clueId: string): void {
+    if (this.gameState.clues.includes(clueId)) {
+      this.showNoClueMessage();
+      return;
+    }
     const next = collectClueLogic(this.gameState, clueId);
     if (next.clues.length === this.gameState.clues.length) {
+      this.showNoClueMessage();
       return;
     }
     this.applyState(next);
@@ -77,6 +100,7 @@ struct Index {
     this.gameState = createInitState();
     this.showClueReveal = false;
     this.showClueBoard = false;
+    this.showSubmitConfirm = false;
     this.showEndingChoice = false;
     this.showPasswordDialog = false;
     this.showMessage('提示', '你重新开始调查。');
@@ -85,7 +109,7 @@ struct Index {
   private onDrawerTap(): void {
     const r = openDrawerLogic(this.gameState);
     if (r.result === 'already') {
-      this.showMessage('提示', '抽屉已经空了。');
+      this.showNoClueMessage();
     } else if (r.result === 'noNote') {
       this.showMessage('提示', '上面有个密码锁，但我还不知道密码');
     } else {
@@ -103,7 +127,7 @@ struct Index {
       this.applyState(r.state);
       this.revealClue('diary');
     } else if (r.result === 'already') {
-      this.showMessage('提示', '抽屉已经空了。');
+      this.showNoClueMessage();
     } else {
       this.showMessage('提示', '上面有个密码锁，但我还不知道密码');
     }
@@ -119,7 +143,7 @@ struct Index {
     } else if (r.result === 'already') {
       this.showMessage('联想结果', '这条线索已经联想出来了。');
     } else if (r.result === 'invalid') {
-      this.showMessage('提示', '请选择 3 条线索');
+      this.showMessage('提示', '请选择两条或以上的线索');
     } else {
       this.showMessage('联想失败', '什么都没得出来，在想想吧');
     }
@@ -129,7 +153,7 @@ struct Index {
     const r = talkAdminLogic(this.gameState);
     if (r.event === 'first') {
       this.applyState(r.state);
-      this.showMessage('提示', '管理员：老先生昨天来过，神色低落。地上好像落下一张纸。');
+      this.showMessage('提示', `管理员：${ADMIN_TESTIMONY_TEXT}`);
       return;
     }
     if (r.event === 'again') {
@@ -139,8 +163,7 @@ struct Index {
     if (r.event === 'confession') {
       this.applyState(r.state);
       this.revealClue('deduction_c');
-      this.showMessage('管理员',
-        '都到这一步了，我不能再瞒下去。是我指使临时工偷走手稿的……老馆长那么信任我，把图书馆交到我手里，我却辜负了他，实在愧对老馆长。我会去自首，把一切都说清楚。');
+      this.showMessage('管理员', ADMIN_CONFESSION_TEXT);
       return;
     }
     this.showMessage('管理员', '我会去自首的。老馆长把图书馆交给我，我不能一错再错。');
@@ -158,6 +181,19 @@ struct Index {
     } else {
       this.showMessage('提示', '现有线索还不足以支持这个判断。');
     }
+  }
+
+  private onSubmitReasoning(): void {
+    const r = submitReasoningLogic(this.gameState);
+    if (r.action === 'insufficient') {
+      this.showMessage('提示', '证据不足，还不能下定论，继续搜集线索。');
+      return;
+    }
+    if (!hasAllKeyClues(this.gameState)) {
+      this.showSubmitConfirm = true;
+      return;
+    }
+    this.showEndingChoice = true;
   }
 
   private sceneTitle(): string {
@@ -238,6 +274,19 @@ struct Index {
           onClose: () => { this.showClueBoard = false; }
         })
       }
+      if (this.showSubmitConfirm) {
+        ConfirmDialog({
+          title: '提示',
+          content: '似乎还有线索没有收集，确定要结案吗？',
+          confirmText: '确定结案',
+          cancelText: '继续调查',
+          onConfirm: () => {
+            this.showSubmitConfirm = false;
+            this.showEndingChoice = true;
+          },
+          onCancel: () => { this.showSubmitConfirm = false; }
+        })
+      }
       if (this.showEndingChoice) {
         EndingChoiceDialog({
           canReport: this.canChooseEnding('report'),
@@ -285,7 +334,7 @@ struct Index {
       Blank();
 
       Column({ space: 6 }) {
-        Text(`调查进度 ${this.gameState.progress}/${TOTAL_PROGRESS}`)
+        Text(`进度 ${this.gameState.progress}/${TOTAL_PROGRESS}`)
           .fontSize(13)
           .fontColor('#FFE9C9');
         Progress({ value: this.gameState.progress, total: TOTAL_PROGRESS })
@@ -348,10 +397,12 @@ struct Index {
       this.onTalkAdmin();
     });
 
-    // 查看地面：屏幕下方、地毯的上方。
-    this.Hotspot('查看地面', '34%', '82.8%', '32%', () => {
-      this.onCollectClue('note');
-    });
+    // 查看地面：初始隐藏，点击管理员对话后才显示。
+    if (this.gameState.flags.talkedAdmin) {
+      this.Hotspot('查看地面', '34%', '82.8%', '32%', () => {
+        this.onCollectClue('note');
+      });
+    }
 
     // 前往书库夹层：贴着屏幕右侧的箭头式入口。
     this.Hotspot('前往书库夹层->', '56%', '47.5%', '38%', () => {
@@ -394,14 +445,7 @@ struct Index {
       .borderRadius(22)
       .shadow({ radius: 12, color: '#88000000', offsetX: 0, offsetY: 4 })
       .position({ x: '29%', y: '33.5%' })
-      .onClick(() => {
-        const r = submitReasoningLogic(this.gameState);
-        if (r.action === 'choice') {
-          this.showEndingChoice = true;
-        } else {
-          this.showMessage('提示', '证据不足，还不能下定论，继续搜集线索。');
-        }
-      });
+      .onClick(() => this.onSubmitReasoning());
 
     // 返回书库夹层：保持原来的位置（提交推理的下方），只改文案与箭头。
     this.Hotspot('<-返回书库夹层', '32%', '40.5%', '36%', () => {
@@ -411,6 +455,10 @@ struct Index {
     // 三个搜查热点按“窗台 → 桌面 → 抽屉”从上到下排列，与画面中的物体对应。
     // 观察窗台位于返回书库夹层的下方，正落在窗台上。
     this.Hotspot('观察窗台', '36%', '59%', '28%', () => {
+      if (this.gameState.clues.includes('recorder')) {
+        this.showNoClueMessage();
+        return;
+      }
       const r = observeWindowLogic(this.gameState);
       if (r.result === 'noBookmark') {
         this.showMessage('提示', '光线太暗，看不清窗台物品。');

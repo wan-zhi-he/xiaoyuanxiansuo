@@ -30,26 +30,37 @@ export function cloneState(s: GameState): GameState {
   };
 }
 
+function syncProgress(state: GameState): GameState {
+  state.progress = state.clues.length + (state.flags.talkedAdmin ? 1 : 0);
+  return state;
+}
+
 export function collectClueLogic(state: GameState, clueId: string): GameState {
   if (state.clues.includes(clueId)) {
     return cloneState(state);
   }
   const next = cloneState(state);
   next.clues.push(clueId);
-  next.progress = next.progress + 1;
-  return next;
+  // 调查进度按已获得线索数量计算，首次管理员对话额外计入一次。
+  return syncProgress(next);
+}
+
+export function hasAllKeyClues(state: GameState): boolean {
+  return state.clues.includes('deduction_a') &&
+    state.clues.includes('deduction_b') &&
+    state.clues.includes('deduction_c');
+}
+
+export function hasCollectedAllClues(state: GameState): boolean {
+  return state.clues.length >= CLUE_MAP.size;
 }
 
 export function talkAdminLogic(state: GameState): TalkAdminResult {
   if (state.clues.includes('deduction_a') && !state.clues.includes('deduction_c')) {
     const next = cloneState(state);
-    if (!next.flags.talkedAdmin) {
-      next.flags.talkedAdmin = true;
-      next.progress = next.progress + 1;
-    }
-    // 线索C来自管理员的坦白，是额外发现，不占用原有 7 点调查进度。
-    next.clues.push('deduction_c');
-    return { state: next, event: 'confession' };
+    next.flags.talkedAdmin = true;
+    // 对话本身不进入线索板；管理员的坦白只用于获得线索C。
+    return { state: collectClueLogic(next, 'deduction_c'), event: 'confession' };
   }
   if (state.clues.includes('deduction_c')) {
     return { state: cloneState(state), event: 'afterConfession' };
@@ -59,8 +70,8 @@ export function talkAdminLogic(state: GameState): TalkAdminResult {
   }
   const next = cloneState(state);
   next.flags.talkedAdmin = true;
-  next.progress = next.progress + 1;
-  return { state: next, event: 'first' };
+  // 对话内容不记入线索板；首次对话并使“查看地面”出现会计入一次进度。
+  return { state: syncProgress(next), event: 'first' };
 }
 
 export function openDrawerLogic(state: GameState, password: string = ''): OpenDrawerResult {
@@ -87,11 +98,11 @@ export function observeWindowLogic(state: GameState): ObserveWindowResult {
 }
 
 function matchesSelected(selected: string[], first: string, second: string, third: string): boolean {
-  return selected.length === 3 && selected.includes(first) && selected.includes(second) && selected.includes(third);
+  return selected.includes(first) && selected.includes(second) && selected.includes(third);
 }
 
 export function associateCluesLogic(state: GameState, selected: string[]): AssociateCluesResult {
-  if (selected.length !== 3) {
+  if (selected.length < 2) {
     return { state: cloneState(state), result: 'invalid', clueId: '' };
   }
   for (let i = 0; i < selected.length; i++) {
@@ -111,10 +122,8 @@ export function associateCluesLogic(state: GameState, selected: string[]): Assoc
   if (state.clues.includes(clueId)) {
     return { state: cloneState(state), result: 'already', clueId: clueId };
   }
-  // 联想线索是额外发现，只加入线索板，不占用原有 7 点调查进度。
-  const next = cloneState(state);
-  next.clues.push(clueId);
-  return { state: next, result: 'success', clueId: clueId };
+  // 联想出的线索同样计入线索板和调查进度。
+  return { state: collectClueLogic(state, clueId), result: 'success', clueId: clueId };
 }
 
 export function goSceneLogic(state: GameState, scene: SceneId): GameState {
