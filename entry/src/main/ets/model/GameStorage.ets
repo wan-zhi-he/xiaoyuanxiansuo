@@ -1,47 +1,93 @@
 import common from '@ohos.app.ability.common';
-import { GameState, createInitState, EndingChoice } from './GameTypes';
+import { preferences } from '@kit.ArkData';
+import { GameState } from './GameTypes';
+
+const STORE_NAME: string = 'library_mystery';
+const STATE_KEY: string = 'game_state';
 
 export class GameStorage {
   private context: common.UIAbilityContext;
+  private store: preferences.Preferences | null = null;
 
   constructor(context: common.UIAbilityContext) {
     this.context = context;
   }
 
-  async load(): Promise<GameState> {
-    // 简单的内存存储实现
-    return createInitState();
+  private getStore(): preferences.Preferences {
+    if (this.store === null) {
+      const options: preferences.Options = { name: STORE_NAME };
+      this.store = preferences.getPreferencesSync(this.context, options);
+    }
+    return this.store;
+  }
+
+  load(): GameState | null {
+    try {
+      const value = this.getStore().getSync(STATE_KEY, '');
+      if (typeof value !== 'string' || value.length === 0) {
+        return null;
+      }
+      return this.parseState(value);
+    } catch (err) {
+      console.error(`Failed to load game state: ${err}`);
+      return null;
+    }
   }
 
   save(gameState: GameState): void {
-    // 简单的内存存储实现
-    console.log('Game state saved:', gameState);
+    try {
+      const store = this.getStore();
+      store.putSync(STATE_KEY, JSON.stringify(gameState));
+      store.flushSync();
+    } catch (err) {
+      console.error(`Failed to save game state: ${err}`);
+    }
   }
 
   reset(): void {
-    // 重置存储数据
-    console.log('Game storage reset');
+    try {
+      const store = this.getStore();
+      store.deleteSync(STATE_KEY);
+      store.flushSync();
+    } catch (err) {
+      console.error(`Failed to reset game state: ${err}`);
+    }
   }
-}
 
-// 新增：函数返回结果接口
-export interface TalkAdminResult {
-  state: GameState;
-  event: 'first' | 'again' | 'confession' | 'afterConfession';
-}
+  private parseState(raw: string): GameState | null {
+    try {
+      const data = JSON.parse(raw) as GameState;
+      if (!this.isValidState(data)) {
+        return null;
+      }
+      return data;
+    } catch (err) {
+      console.error(`Failed to parse game state: ${err}`);
+      return null;
+    }
+  }
 
-export interface OpenDrawerResult {
-  state: GameState;
-  result: 'already' | 'noNote' | 'wrongPassword' | 'opened';
-}
-
-export interface ObserveWindowResult {
-  state: GameState;
-  result: 'noBookmark' | 'found';
-}
-
-export interface SubmitReasoningResult {
-  state: GameState;
-  action: 'choice' | 'insufficient';
-  availableEndings: EndingChoice[];
+  private isValidState(data: GameState): boolean {
+    if (!data || !Array.isArray(data.clues) || !data.flags) {
+      return false;
+    }
+    if (data.currentScene !== 'hall' && data.currentScene !== 'stack' &&
+      data.currentScene !== 'restroom' && data.currentScene !== 'ending') {
+      return false;
+    }
+    if (typeof data.progress !== 'number' || data.progress < 0) {
+      return false;
+    }
+    if (typeof data.flags.talkedAdmin !== 'boolean' || typeof data.flags.drawerOpen !== 'boolean') {
+      return false;
+    }
+    if (typeof data.finished !== 'boolean') {
+      return false;
+    }
+    if (data.endingType !== 'none' && data.endingType !== 'secret' &&
+      data.endingType !== 'report' && data.endingType !== 'surrender') {
+      return false;
+    }
+    return true;
+  }
 }

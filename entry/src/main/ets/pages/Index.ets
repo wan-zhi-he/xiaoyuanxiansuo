@@ -18,7 +18,8 @@ import {
   associateCluesLogic,
   getAvailableEndings,
   hasAllKeyClues,
-  hasCollectedAllClues
+  hasCollectedAllClues,
+  hasAvailableAssociation
 } from '../model/GameLogic';
 import { GameStorage } from '../model/GameStorage';
 import { MessageDialog, EndingChoiceDialog, PasswordDialog, ConfirmDialog } from '../commponent/Dialogs';
@@ -29,24 +30,32 @@ import { ClueReveal } from '../commponent/ClueReveal';
 @Component
 struct Index {
   @State gameState: GameState = createInitState();
+  @State showStartScreen: boolean = true;
+  @State showIntro: boolean = false;
+  @State showAssociationHint: boolean = false;
   @State showClueBoard: boolean = false;
   @State showClueReveal: boolean = false;
   @State revealClueId: string = '';
   @State showMsgDialog: boolean = false;
   @State showSubmitConfirm: boolean = false;
+  @State showDeleteConfirm: boolean = false;
   @State showEndingChoice: boolean = false;
   @State showPasswordDialog: boolean = false;
   @State msgTitle: string = '';
   @State msgContent: string = '';
 
   private storage: GameStorage | null = null;
+  private associationHintTimer: number = -1;
+  private lastAssociationAvailable: boolean = false;
+  private pendingAssociationHint: boolean = false;
 
   aboutToAppear(): void {
     const ctx = getContext(this) as common.UIAbilityContext;
     this.storage = new GameStorage(ctx);
-    this.storage.load().then((s: GameState) => {
-      this.gameState = s;
-    });
+  }
+
+  aboutToDisappear(): void {
+    this.hideAssociationHint();
   }
 
   private persist(): void {
@@ -63,7 +72,52 @@ struct Index {
 
   private applyState(next: GameState): void {
     this.gameState = next;
+    this.refreshAssociationHint();
     this.persist();
+  }
+
+  private hideAssociationHint(): void {
+    if (this.associationHintTimer !== -1) {
+      clearTimeout(this.associationHintTimer);
+      this.associationHintTimer = -1;
+    }
+    this.showAssociationHint = false;
+  }
+
+  private showAssociationHintTemporarily(): void {
+    this.hideAssociationHint();
+    this.showAssociationHint = true;
+    this.associationHintTimer = setTimeout(() => {
+      this.showAssociationHint = false;
+      this.associationHintTimer = -1;
+    }, 5000);
+  }
+
+  private refreshAssociationHint(): void {
+    const available: boolean = hasAvailableAssociation(this.gameState);
+    if (!available) {
+      this.pendingAssociationHint = false;
+      this.hideAssociationHint();
+    } else if (!this.lastAssociationAvailable) {
+      if (this.showClueReveal) {
+        // 线索展示层还盖在画面上，等展示层关闭后再开始 5 秒计时。
+        this.pendingAssociationHint = true;
+      } else {
+        this.pendingAssociationHint = false;
+        this.showAssociationHintTemporarily();
+      }
+    }
+    this.lastAssociationAvailable = available;
+  }
+
+  private flushPendingAssociationHint(): void {
+    if (!this.pendingAssociationHint) {
+      return;
+    }
+    this.pendingAssociationHint = false;
+    if (hasAvailableAssociation(this.gameState)) {
+      this.showAssociationHintTemporarily();
+    }
   }
 
   private revealClue(clueId: string): void {
@@ -89,21 +143,73 @@ struct Index {
       this.showNoClueMessage();
       return;
     }
-    this.applyState(next);
     this.revealClue(clueId);
+    this.applyState(next);
   }
 
-  private onReset(): void {
+  private resetTransientUi(): void {
+    this.pendingAssociationHint = false;
+    this.showIntro = false;
+    this.showClueReveal = false;
+    this.showClueBoard = false;
+    this.showSubmitConfirm = false;
+    this.showDeleteConfirm = false;
+    this.showEndingChoice = false;
+    this.showPasswordDialog = false;
+    this.showMsgDialog = false;
+  }
+
+  private startNewGame(): void {
     if (this.storage) {
       this.storage.reset();
     }
     this.gameState = createInitState();
-    this.showClueReveal = false;
-    this.showClueBoard = false;
-    this.showSubmitConfirm = false;
-    this.showEndingChoice = false;
-    this.showPasswordDialog = false;
+    this.refreshAssociationHint();
+    this.resetTransientUi();
+    if (this.storage) {
+      this.storage.save(this.gameState);
+    }
+  }
+
+  private onNewGame(): void {
+    this.startNewGame();
+    this.showStartScreen = false;
+    this.showIntro = true;
+  }
+
+  private onContinueGame(): void {
+    if (!this.storage) {
+      this.showMessage('提示', '读取存档失败，请选择“新的开始”。');
+      return;
+    }
+    const saved = this.storage.load();
+    if (saved === null) {
+      this.showMessage('提示', '没有找到可用的存档，请选择“新的开始”。');
+      return;
+    }
+    this.resetTransientUi();
+    this.gameState = saved;
+    this.refreshAssociationHint();
+    this.showStartScreen = false;
+  }
+
+  private onReset(): void {
+    this.startNewGame();
     this.showMessage('提示', '你重新开始调查。');
+  }
+
+  private onDeleteSave(): void {
+    this.showDeleteConfirm = true;
+  }
+
+  private confirmDeleteSave(): void {
+    if (this.storage) {
+      this.storage.reset();
+    }
+    this.gameState = createInitState();
+    this.refreshAssociationHint();
+    this.resetTransientUi();
+    this.showStartScreen = true;
   }
 
   private onDrawerTap(): void {
@@ -124,8 +230,8 @@ struct Index {
     }
     this.showPasswordDialog = false;
     if (r.result === 'opened') {
-      this.applyState(r.state);
       this.revealClue('diary');
+      this.applyState(r.state);
     } else if (r.result === 'already') {
       this.showNoClueMessage();
     } else {
@@ -138,14 +244,14 @@ struct Index {
     const r = associateCluesLogic(this.gameState, clueIds);
     if (r.result === 'success') {
       this.showClueBoard = false;
-      this.applyState(r.state);
       this.revealClue(r.clueId);
+      this.applyState(r.state);
     } else if (r.result === 'already') {
       this.showMessage('联想结果', '这条线索已经联想出来了。');
     } else if (r.result === 'invalid') {
       this.showMessage('提示', '请选择两条或以上的线索');
     } else {
-      this.showMessage('联想失败', '什么都没得出来，在想想吧');
+      this.showMessage('联想失败', '什么都没得出，再想想吧');
     }
   }
 
@@ -161,8 +267,8 @@ struct Index {
       return;
     }
     if (r.event === 'confession') {
-      this.applyState(r.state);
       this.revealClue('deduction_c');
+      this.applyState(r.state);
       this.showMessage('管理员', ADMIN_CONFESSION_TEXT);
       return;
     }
@@ -215,6 +321,7 @@ struct Index {
 
   build() {
     Stack({ alignContent: Alignment.Center }) {
+      if (!this.showStartScreen) {
       // 场景舞台：保持原图 1080×1920 的宽高比并以 Cover 方式铺满屏幕高度。
       // 所有热点按钮的百分比坐标都相对这张原图，因此能准确落在图中对应物体上。
       if (this.gameState.currentScene !== 'ending') {
@@ -251,6 +358,17 @@ struct Index {
       if (this.gameState.currentScene !== 'ending') {
         Column() {
           this.TopHud();
+          if (this.showAssociationHint) {
+            Text('似乎可以进行联想。')
+              .fontSize(13)
+              .fontColor('#FFE6B8')
+              .padding({ left: 16, right: 16, top: 6, bottom: 6 })
+              .backgroundColor('#D92B141F')
+              .border({ width: 1, color: '#66D8A86B' })
+              .borderRadius(16)
+              .margin({ top: 8 })
+              .hitTestBehavior(HitTestMode.None);
+          }
           Blank();
           this.BottomHud();
         }
@@ -264,7 +382,10 @@ struct Index {
       if (this.showClueReveal) {
         ClueReveal({
           clueId: this.revealClueId,
-          onDismiss: () => { this.showClueReveal = false; }
+          onDismiss: () => {
+            this.showClueReveal = false;
+            this.flushPendingAssociationHint();
+          }
         })
       }
       if (this.showClueBoard) {
@@ -287,6 +408,16 @@ struct Index {
           onCancel: () => { this.showSubmitConfirm = false; }
         })
       }
+      if (this.showDeleteConfirm) {
+        ConfirmDialog({
+          title: '删除存档',
+          content: '确定要删除该存档？',
+          confirmText: '确定删除',
+          cancelText: '取消',
+          onConfirm: () => { this.confirmDeleteSave(); },
+          onCancel: () => { this.showDeleteConfirm = false; }
+        })
+      }
       if (this.showEndingChoice) {
         EndingChoiceDialog({
           canReport: this.canChooseEnding('report'),
@@ -302,6 +433,14 @@ struct Index {
           onCancel: () => { this.showPasswordDialog = false; }
         })
       }
+      }
+
+      if (this.showStartScreen) {
+        this.StartView();
+      }
+      if (this.showIntro) {
+        this.IntroView();
+      }
       if (this.showMsgDialog) {
         MessageDialog({
           title: this.msgTitle,
@@ -313,6 +452,86 @@ struct Index {
     .width('100%')
     .height('100%')
     .backgroundColor('#140A11');
+  }
+
+  @Builder StartView() {
+    Stack({ alignContent: Alignment.Center }) {
+      Image($rawfile('beijing/restroom.png'))
+        .width('100%')
+        .height('100%')
+        .objectFit(ImageFit.Cover);
+
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#B30B060B');
+
+      Column({ space: 14 }) {
+        Text('旧图书馆谜案')
+          .fontSize(34)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#FFE6B8')
+          .letterSpacing(4)
+          .textShadow({ radius: 16, color: '#99E0A45C', offsetX: 0, offsetY: 2 });
+        Text('选择开始方式')
+          .fontSize(15)
+          .fontColor('#E5D0BC')
+          .letterSpacing(2)
+          .margin({ bottom: 18 });
+
+        Button('新的开始')
+          .width('62%')
+          .height(48)
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#2A1620')
+          .backgroundColor('#E4B06B')
+          .borderRadius(24)
+          .onClick(() => this.onNewGame());
+        Button('读取存档')
+          .width('62%')
+          .height(48)
+          .fontSize(18)
+          .fontColor('#FFE9C9')
+          .backgroundColor('#CC2B141F')
+          .border({ width: 1, color: '#66D8A86B' })
+          .borderRadius(24)
+          .onClick(() => this.onContinueGame());
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Center)
+      .justifyContent(FlexAlign.Center);
+    }
+    .width('100%')
+    .height('100%');
+  }
+
+  @Builder IntroView() {
+    Stack({ alignContent: Alignment.Center }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#D90B060B');
+
+      Column({ space: 18 }) {
+        Text('你是一名侦探爱好者，平时喜欢读写侦探故事，希望成为一名真正的侦探去破解一些案件。\n今天你和平常一样来到你常去的一座旧图书馆去借阅一些和侦探案件相关的书籍，不过在借阅的过程中，你发现你经常翻阅的一本书不见了，询问管理员后，你得知书被借走了。出于你敏锐的直觉，你察觉到管理员在回答你问题时神色有些问题。\n似乎事情没有那么简单。')
+          .fontSize(17)
+          .fontColor('#F5E6D3')
+          .lineHeight(30)
+          .letterSpacing(0.5)
+          .textAlign(TextAlign.Start)
+          .padding({ left: 4, right: 4 });
+        Text('点击任意位置进入游戏')
+          .fontSize(13)
+          .fontColor('#D9B88F')
+          .letterSpacing(1);
+      }
+      .width('82%')
+      .alignItems(HorizontalAlign.Start);
+    }
+    .width('100%')
+    .height('100%')
+    .onClick(() => { this.showIntro = false; });
   }
 
   @Builder TopHud() {
@@ -328,6 +547,16 @@ struct Index {
           .fontColor('#FFE6B8')
           .letterSpacing(1)
           .textShadow({ radius: 10, color: '#E6110810', offsetX: 0, offsetY: 2 });
+        Button('删除存档')
+          .width(88)
+          .height(28)
+          .fontSize(11)
+          .fontColor('#FFD0BD')
+          .backgroundColor('#4D3A1518')
+          .border({ width: 1, color: '#66D68A7A' })
+          .borderRadius(14)
+          .margin({ top: 4 })
+          .onClick(() => this.onDeleteSave());
       }
       .alignItems(HorizontalAlign.Start);
 
@@ -405,7 +634,7 @@ struct Index {
     }
 
     // 前往书库夹层：贴着屏幕右侧的箭头式入口。
-    this.Hotspot('前往书库夹层->', '56%', '47.5%', '38%', () => {
+    this.Hotspot('书库夹层->', '56%', '47.5%', '38%', () => {
       this.goTo('stack');
     });
   }
@@ -417,12 +646,12 @@ struct Index {
     });
 
     // 左中：通往休息室
-    this.Hotspot('前往休息室->', '56%', '51%', '36%', () => {
+    this.Hotspot('休息室->', '70%', '51%', '24%', () => {
       this.goTo('restroom');
     });
 
     // 左下：返回大厅
-    this.Hotspot('<-返回大厅', '7%', '51%', '31%', () => {
+    this.Hotspot('<-大厅', '7%', '51%', '24%', () => {
       this.goTo('hall');
     });
 
@@ -447,8 +676,8 @@ struct Index {
       .position({ x: '29%', y: '33.5%' })
       .onClick(() => this.onSubmitReasoning());
 
-    // 返回书库夹层：保持原来的位置（提交推理的下方），只改文案与箭头。
-    this.Hotspot('<-返回书库夹层', '32%', '40.5%', '36%', () => {
+    // 返回书库夹层：放在屏幕左侧。
+    this.Hotspot('<-书库夹层', '7%', '51%', '30%', () => {
       this.goTo('stack');
     });
 
@@ -463,8 +692,8 @@ struct Index {
       if (r.result === 'noBookmark') {
         this.showMessage('提示', '光线太暗，看不清窗台物品。');
       } else {
-        this.applyState(r.state);
         this.revealClue('recorder');
+        this.applyState(r.state);
       }
     });
 

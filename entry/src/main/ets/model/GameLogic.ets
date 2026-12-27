@@ -97,8 +97,26 @@ export function observeWindowLogic(state: GameState): ObserveWindowResult {
   return { state: collectClueLogic(state, 'recorder'), result: 'found' };
 }
 
-function matchesSelected(selected: string[], first: string, second: string, third: string): boolean {
-  return selected.includes(first) && selected.includes(second) && selected.includes(third);
+const DEDUCTION_A_CLUES: string[] = ['bookmark', 'recorder', 'tea'];
+const DEDUCTION_B_CLUES: string[] = ['seal', 'note', 'diary'];
+
+function containsAllClues(selected: string[], required: string[]): boolean {
+  for (let i = 0; i < required.length; i++) {
+    if (!selected.includes(required[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function hasAvailableAssociation(state: GameState): boolean {
+  if (!state.clues.includes('deduction_a') && containsAllClues(state.clues, DEDUCTION_A_CLUES)) {
+    return true;
+  }
+  if (!state.clues.includes('deduction_b') && containsAllClues(state.clues, DEDUCTION_B_CLUES)) {
+    return true;
+  }
+  return false;
 }
 
 export function associateCluesLogic(state: GameState, selected: string[]): AssociateCluesResult {
@@ -111,9 +129,9 @@ export function associateCluesLogic(state: GameState, selected: string[]): Assoc
     }
   }
   let clueId: DeductionClueId | '' = '';
-  if (matchesSelected(selected, 'bookmark', 'recorder', 'tea')) {
+  if (containsAllClues(selected, DEDUCTION_A_CLUES)) {
     clueId = 'deduction_a';
-  } else if (matchesSelected(selected, 'seal', 'note', 'diary')) {
+  } else if (containsAllClues(selected, DEDUCTION_B_CLUES)) {
     clueId = 'deduction_b';
   }
   if (clueId === '') {
