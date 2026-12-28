@@ -60,6 +60,10 @@ export class GameStorage {
       if (!this.isValidState(data)) {
         return null;
       }
+      // 旧版本存档没有接受调查状态，按已接受处理，避免读取后重复进入开场。
+      if (typeof data.acceptedInvestigation !== 'boolean') {
+        data.acceptedInvestigation = true;
+      }
       return data;
     } catch (err) {
       console.error(`Failed to parse game state: ${err}`);

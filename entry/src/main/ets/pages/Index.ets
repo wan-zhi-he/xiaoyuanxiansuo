@@ -19,7 +19,8 @@ import {
   getAvailableEndings,
   hasAllKeyClues,
   hasCollectedAllClues,
-  hasAvailableAssociation
+  hasAvailableAssociation,
+  acceptInvestigationLogic
 } from '../model/GameLogic';
 import { GameStorage } from '../model/GameStorage';
 import { MessageDialog, EndingChoiceDialog, PasswordDialog, ConfirmDialog } from '../commponent/Dialogs';
@@ -159,11 +160,15 @@ struct Index {
     this.showMsgDialog = false;
   }
 
-  private startNewGame(): void {
+  private startNewGame(accepted: boolean): void {
     if (this.storage) {
       this.storage.reset();
     }
-    this.gameState = createInitState();
+    let freshState = createInitState();
+    if (accepted) {
+      freshState = acceptInvestigationLogic(freshState);
+    }
+    this.gameState = freshState;
     this.refreshAssociationHint();
     this.resetTransientUi();
     if (this.storage) {
@@ -172,9 +177,14 @@ struct Index {
   }
 
   private onNewGame(): void {
-    this.startNewGame();
+    this.startNewGame(false);
     this.showStartScreen = false;
     this.showIntro = true;
+  }
+
+  private onAcceptInvestigation(): void {
+    this.applyState(acceptInvestigationLogic(this.gameState));
+    this.showIntro = false;
   }
 
   private onContinueGame(): void {
@@ -191,10 +201,11 @@ struct Index {
     this.gameState = saved;
     this.refreshAssociationHint();
     this.showStartScreen = false;
+    this.showIntro = !saved.acceptedInvestigation;
   }
 
   private onReset(): void {
-    this.startNewGame();
+    this.startNewGame(true);
     this.showMessage('提示', '你重新开始调查。');
   }
 
@@ -511,7 +522,8 @@ struct Index {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor('#D90B060B');
+        .backgroundColor('#D90B060B')
+        .onClick(() => {});
 
       Column({ space: 18 }) {
         Text('你是一名侦探爱好者，平时喜欢读写侦探故事，希望成为一名真正的侦探去破解一些案件。\n今天你和平常一样来到你常去的一座旧图书馆去借阅一些和侦探案件相关的书籍，不过在借阅的过程中，你发现你经常翻阅的一本书不见了，询问管理员后，你得知书被借走了。出于你敏锐的直觉，你察觉到管理员在回答你问题时神色有些问题。\n似乎事情没有那么简单。')
@@ -521,17 +533,21 @@ struct Index {
           .letterSpacing(0.5)
           .textAlign(TextAlign.Start)
           .padding({ left: 4, right: 4 });
-        Text('点击任意位置进入游戏')
-          .fontSize(13)
-          .fontColor('#D9B88F')
-          .letterSpacing(1);
+        Button('开始调查')
+          .width('100%')
+          .height(48)
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#2A1620')
+          .backgroundColor('#E4B06B')
+          .borderRadius(24)
+          .onClick(() => this.onAcceptInvestigation());
       }
       .width('82%')
       .alignItems(HorizontalAlign.Start);
     }
     .width('100%')
-    .height('100%')
-    .onClick(() => { this.showIntro = false; });
+    .height('100%');
   }
 
   @Builder TopHud() {

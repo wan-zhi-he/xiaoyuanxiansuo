@@ -24,6 +24,7 @@ export interface GameState {
   flags: GameFlags;
   finished: boolean;
   endingType: EndingType;
+  acceptedInvestigation: boolean;
 }
 
 export const DRAWER_PASSWORD: string = '1234';
@@ -60,7 +61,8 @@ export function createInitState(): GameState {
     clues: [],
     flags: createGameFlags(),
     finished: false,
-    endingType: 'none'
+    endingType: 'none',
+    acceptedInvestigation: false
   };
 }
 

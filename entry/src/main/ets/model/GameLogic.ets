@@ -26,8 +26,18 @@ export function cloneState(s: GameState): GameState {
     clues: [...s.clues],
     flags: flags,
     finished: s.finished,
-    endingType: s.endingType
+    endingType: s.endingType,
+    acceptedInvestigation: s.acceptedInvestigation
   };
+}
+
+export function acceptInvestigationLogic(state: GameState): GameState {
+  if (state.acceptedInvestigation) {
+    return cloneState(state);
+  }
+  const next = cloneState(state);
+  next.acceptedInvestigation = true;
+  return next;
 }
 
 function syncProgress(state: GameState): GameState {
