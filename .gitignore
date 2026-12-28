@@ -10,6 +10,8 @@
 /.clang-tidy
 **/.test
 /.appanalyzer
+# local duplicate of docs/video/demo.mp4
+/大作业视频.mp4
 # signing keys - do not commit
 *.p12
 *.cer

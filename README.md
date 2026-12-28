@@ -84,6 +84,12 @@
 | **线索联想** | **结局选择** | **自首结局** |
 | ![线索联想](docs/screenshots/10_association.jpg) | ![结局选择](docs/screenshots/11_ending_choices.jpg) | ![自首结局](docs/screenshots/12_ending_surrender.jpg) |
 
+## 运行录屏
+
+[点击查看或下载项目运行录屏](docs/video/demo.mp4)
+
+> 录屏文件约 147 MB，使用 Git LFS 存储。若克隆仓库后视频文件只有几百字节，请安装 Git LFS 并执行 `git lfs pull`。
+
 ## 四、开发环境
 
 | 项目 | 版本／说明 |
